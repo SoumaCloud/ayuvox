@@ -1,0 +1,105 @@
+import {project,execute} from '../core/engine.mjs';
+import {demoStore} from './store.mjs';
+import {configured,supabase,problem} from './supabase.mjs';
+import {createTranscriptionSession} from '../voice/provider.mjs';
+
+const ROLES=['doctor','patient','pharma'];
+const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'};
+const json=(value,status=200,more={})=>Response.json(value,{status,headers:{...headers,...more}});
+const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),n=>n.toString(16).padStart(2,'0')).join('');
+function cookie(req,name) {
+  const entry=(req.headers.get('cookie') || '').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='));
+  return entry?.slice(name.length+1) || null;
+}
+function issue(req,name,value,lifetime) {
+  return name+'='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+lifetime+(new URL(req.url).protocol==='https:'?'; Secure':'');
+}
+async function readBody(req) {
+  if(!req.headers.get('content-type')?.toLowerCase().startsWith('application/json')) throw problem(415,'Send a JSON request.');
+  const reader=req.body?.getReader();
+  if(!reader) throw problem(400,'A JSON request body is required.');
+  const parts=[]; let total=0;
+  while(true) {
+    const {done,value}=await reader.read(); if(done) break;
+    total+=value.byteLength;
+    if(total>32768){await reader.cancel();throw problem(413,'Request is too large.');}
+    parts.push(value);
+  }
+  try {const body=JSON.parse(await new Blob(parts).text()); if(!body || typeof body!=='object'||Array.isArray(body))throw Error();return body;}
+  catch {throw problem(400,'A JSON object is required.');}
+}
+
+export async function api(req,env) {
+  try{
+    const url=new URL(req.url), path=url.pathname, post=req.method==='POST';
+    if(req.method!=='GET'&&!post) throw problem(405,'Method unavailable.');
+    if(post && ((req.headers.get('origin') && req.headers.get('origin')!==url.origin) || req.headers.get('sec-fetch-site')==='cross-site')) throw problem(403,'Request origin is not permitted.');
+    const live=configured(env),mode=live?'supabase':'demo';
+    if(path==='/api/health' && !post) return json({ok:true,mode,synthetic:true});
+    const name=live?'ayuvox_auth':'ayuvox_demo';
+    const token=cookie(req,name),demo=demoStore(env.DB),store=live?supabase(env):demo;
+    const digest=!live&&token?await hash(token):null;
+    const row=digest?await demo.session(digest):null;
+    const voiceRealtime=live && Boolean(env.OPENAI_API_KEY);
+    const body=post?await readBody(req):null;
+    function demoIdentity(r){return {userId:'demo-'+r.role,role:r.role,tenantId:r.workspace,patientId:'p1',patientIds:r.role==='doctor'?['p1','p2','p3']:['p1']};}
+    if(path==='/api/login' && post){
+      let value,seconds,identity;
+      if(live){
+        if(typeof body.email!=='string'||typeof body.password!=='string')throw problem(400,'Enter an email and password.');
+        const signed=await store.login(body.email,body.password);
+        value=signed.access_token; seconds=Math.max(1,Math.floor(signed.expires_in));
+        identity=await store.identify(value);
+      }else{
+        if(!ROLES.includes(body.role))throw problem(400,'Choose a demo role.');
+        const workspace=row?.workspace || await demo.newWorkspace();
+        value=crypto.randomUUID()+crypto.randomUUID();
+        await demo.saveSession(await hash(value),workspace,body.role);
+        if(digest)await demo.logout(digest);
+        seconds=7*86400;identity=demoIdentity({role:body.role,workspace});
+      }
+      return json({mode,role:identity.role,voiceRealtime},200,{'Set-Cookie':issue(req,name,value,seconds)});
+    }
+    if(path==='/api/logout' && post){
+      if(live && token){try{await store.logout(token);}catch(e){if(e.status!==401)throw e;}}
+      if(!live && digest)await demo.logout(digest);
+      return json({mode,role:null},200,{'Set-Cookie':issue(req,name,'',0)});
+    }
+    let session=null;
+    if(live && token) {
+      try{session=await store.identify(token);}catch(e){if(e.status!==401 || path!=='/api/session')throw e;}
+    }else if(row)session=demoIdentity(row);
+    if(path==='/api/session' && !post)return json({mode,role:session?.role||null,scope:session?await hash(session.tenantId+':'+session.userId):null,voiceRealtime});
+    if(!session) throw problem(401,'Please enter your workspace.');
+    const snapshot=await store.read(session.tenantId);
+    if(!snapshot)throw problem(404,'Workspace unavailable.');
+    if(path==='/api/workspace' && !post)return json(project(snapshot.state,session));
+    if(path==='/api/voice/session' && post){
+      if(!voiceRealtime)throw problem(503,'Hosted voice is unavailable. Choose browser dictation.');
+      const view=project(snapshot.state,session);
+      if(session.role!=='patient'||!view.patients[0]?.consent.monitoring || !view.protocols.some(p=>p.status==='active' && Date.parse(p.endsAt)>Date.now()))throw problem(403,'Active, consented patient monitoring is required.');
+      if(!['en','hi','bn'].includes(body.language))throw problem(400,'Unsupported language.');
+      if(!await demo.voiceQuota(session.userId)) throw problem(429,'Too many voice requests. Try again in a minute.');
+      try{return json(await createTranscriptionSession(body.language,env));}catch{throw problem(503,'Hosted transcription is currently unavailable.');}
+    }
+    if(path==='/api/action' && post){
+      const key=req.headers.get('idempotency-key');
+      if(key && !/^[a-zA-Z0-9_-]{8,100}$/.test(key))throw problem(400,'Invalid request key.');
+      const signature=key?await hash(JSON.stringify(body)):null;
+      let current=snapshot;
+      for(let i=0;i<4;i++) {
+        const prior=key&&current.state.requests?.find(r=>r.key===key&&r.user===session.userId);
+        if(prior){
+          if(prior.signature!==signature)throw problem(409,'That request key has already been used.');
+          return json(project(current.state,session));
+        }
+        const next=execute(current.state,session,body);
+        if(key)next.requests=[...(next.requests||[]).slice(-127),{key,user:session.userId,signature}];
+        if(await store.save(session.tenantId,current.revision,next))return json(project(next,session));
+        current=await store.read(session.tenantId);
+      }
+      throw problem(409,'The workspace changed. Refresh and try again.');
+    }
+    throw problem(404,'Endpoint unavailable.');
+  }catch(e){return json({error:e.status?e.message:'The workspace could not complete this request.'},e.status||500);}
+}

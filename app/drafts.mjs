@@ -1,0 +1,7 @@
+// Synthetic check-in text lives only in this tab, keyed to the signed-in account.
+const prefix='ayuvox:check-in:';
+const ttl=4*60*60*1000;
+const key=session=>session.role==='patient'&&session.scope?prefix+session.scope:null;
+export function clearDrafts(){try{for(const k of Object.keys(sessionStorage))if(k.startsWith(prefix))sessionStorage.removeItem(k)}catch{}}
+export function persistDraft(session,c){const k=key(session);if(!k||!c)return;try{sessionStorage.setItem(k,JSON.stringify({expires:Date.now()+ttl,protocolId:c.plan.id,version:c.plan.version,patientId:c.patientId,language:c.language,answers:c.answers,position:c.position,review:c.review}))}catch{}}
+export function restoreDraft(session,data){const k=key(session);if(!k)return null;try{const raw=sessionStorage.getItem(k);if(!raw)return null;const d=JSON.parse(raw),p=data.patients.find(x=>x.id===d.patientId),plan=data.protocols.find(x=>x.id===d.protocolId&&x.patientId===d.patientId&&x.version===d.version&&x.status==='active');if(!p?.consent.monitoring||!plan||d.expires<Date.now()||!Number.isInteger(d.position)||d.position<0||d.position>=plan.questions.length||!['en','hi','bn'].includes(d.language))throw Error();const answers={};for(const [index,value] of Object.entries(d.answers)){if(!/^\d+$/.test(index)||Number(index)>=plan.questions.length||typeof value!=='string'||value.length>1600)throw Error();answers[index]=value}return {position:d.position,plan,patientId:p.id,language:d.language,answers,review:d.review===true,listening:false,restored:true}}catch{clearDrafts();return null}}

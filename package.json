@@ -1,0 +1,13 @@
+{
+  "name": "ayuvox-care-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.16" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/local.mjs",
+    "test": "node --test tests/*.test.mjs voice/*.test.mjs",
+    "build": "node scripts/build.mjs"
+  },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

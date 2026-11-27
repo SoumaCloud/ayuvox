@@ -1,0 +1,23 @@
+# Voice in Ayuvox
+
+Use a synthetic patient and an approved monitoring protocol. Open the app on localhost or HTTPS. Grant microphone access when starting patient input. Spoken playback uses a voice installed or available in the browser for the selected language. English, Hindi and Bengali questions have authored translations. A custom question retains the clinician's wording. Language support for recognition depends on the service and device.
+
+## Clinician dictation
+
+Focus the command or protocol text field, hold your configured Wispr Flow shortcut, speak, then release. Review the inserted text, compile the instruction and approve the preview. Wispr supplies the text through its normal desktop integration. The app cannot independently verify the source of pasted or dictated text. The same field accepts typing. [Wispr Flow dictation guide](https://docs.wisprflow.ai/articles/6409258247-starting-your-first-dictation)
+
+## Patient check-in and report playback
+
+Ayuvox uses approved questions as the conversation script. Play the question, record one answer, review or correct its text, and advance to the next question. Browser recognition may send microphone audio to the browser vendor's service. Grant consent before capture and use synthetic content only. Denied permissions, silence, transient failures and unavailable voices leave a text path. Navigation, switching roles or hiding the page should stop capture. A response is eligible for persistence only after a final transcript and review. [Browser speech recognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition)
+
+Playback reads the displayed individual or consolidated report aloud on demand. The browser selects a matching voice and prefers a local one. Availability varies by system. An English report should use English playback; changing playback language cannot translate a clinical report. The stored report and its supporting observations are the record. Speech synthesis does not create a downloadable recording. [Browser voice availability](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis/getVoices)
+
+## Optional streaming transcription
+
+Enable the server adapter with an environment-provided OPENAI_API_KEY. A consenting patient can request a short-lived token using POST /api/voice/session with a JSON language of en, hi or bn. The server must authenticate the session, verify an active approved protocol and monitoring consent, rate-limit token creation and return a no-store response. Each credential expires for new connections in 30 seconds. The browser connects a microphone track via WebRTC to OpenAI. The adapter uses a transcription-only gpt-live-transcribe session with the selected language hint. Finish recording commits one turn. Cancel discards it and closes the connection. Only the reviewed text travels to the application. Vendor audio processing and retention depend on account settings. The provider receives no tools or clinician action channel. [Realtime transcription](https://developers.openai.com/api/docs/guides/realtime-transcription) · [Browser WebRTC](https://developers.openai.com/api/docs/guides/voice-webrtc) · [Client secrets](https://developers.openai.com/api/reference/resources/realtime/subresources/client_secrets/methods/create)
+
+## Verification
+
+Run `node --test voice/voice.test.mjs` from the app directory. Eight deterministic tests passed during implementation. Tests exercise approved question parity, typed language selection, final versus interim transcripts, permission failure, supersession, playback language matching, token shape, commit handling and microphone cleanup. They use mocked devices and provider responses. Wispr Flow was found installed on the development Mac. Live dictation, microphone recognition accuracy, end-to-end latency, audible playback and a credentialed provider exchange require a user-device test. During QA, the sandbox's operating-system speech renderer returned empty files for all three languages. No prerecorded demo audio was included on the basis of that attempt.
+
+For a device test, dictate one synthetic protocol in the doctor field, then play and answer a question in each available language using a synthetic patient. Check the editable transcript against what was said, confirm it, and match the saved evidence to the report. Repeat once with microphone permission denied, and once by interrupting playback to record. Verify playback in both individual and portfolio reports. Ordinary scheduled telephone calls are outside this build.
