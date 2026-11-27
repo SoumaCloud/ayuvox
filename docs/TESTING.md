@@ -4,7 +4,7 @@ Run these commands from the application directory on Node 22.16 or newer. Use on
 
 ## Automated workflow checks
 
-`npm test` passed 51 of 51 tests on Node 24.12.0. The suite runs the same domain modules and HTTP request handler that the app serves. It also tests the browser voice adapter with simulated microphones, recognizers and provider responses.
+`npm test` passed 56 of 56 tests on Node 24.12.0. The suite runs the same domain modules and HTTP request handler that the app serves. It also tests the browser voice adapter with simulated microphones, recognizers and provider responses.
 
 - The doctor compiles a spoken-style instruction, reviews and approves its Bengali monitoring configuration, then approves a change to its scheduled time. Unapproved drafts remain inaccessible to the patient.
 - The patient submits a Bengali answer. Both briefings reference the original evidence, including the conversation and protocol version. The support programme receives a case only after clinician assignment with patient consent.
@@ -41,6 +41,17 @@ node tests/http.mjs http://127.0.0.1:4173
 ```
 
 The live loopback HTTP suite passed on the local Node server. It tests auth boundaries, cross-session isolation, case sharing, consent withdrawal and patient-verified closure through the public request interface. It sends text transcripts, so it cannot verify acoustic recognition or speech playback.
+
+## Voice workspace integration
+
+The voice interaction suite passed across all three roles, including five simulated spoken navigation commands, cancellation during partial recognition, focused Wispr-style text insertion, and a reviewed Bengali answer. The suite runs the application HTML and JavaScript with the real request handlers and SQLite demo database. Its speech recognizer supplies partial and final events. A separate path disables the recognizer and inserts text into the focused command field, matching the text entry that Wispr Flow provides. No microphone, Wispr process or cloud speech service is contacted by this suite.
+
+From the application directory on Node 24:
+
+```sh
+npm install --prefix /tmp/ayuvox-ui-check jsdom@16.7.0
+JSDOM_MODULE=/tmp/ayuvox-ui-check/node_modules/jsdom/lib/api.js node tests/voice-navigation.mjs
+```
 
 ## Device checks for a live demonstration
 

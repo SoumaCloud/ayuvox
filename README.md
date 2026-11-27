@@ -16,9 +16,9 @@ Focus the clinician command field and hold your configured Wispr Flow shortcut. 
 
 ## Two-minute walkthrough
 
-1. Open **Voice command**. Select Ananya Sen and dictate “Monitor medication access for thirty days. Ask about pain, sleep and medication affordability. Check in every evening at six in Bengali. Flag medication access concerns for clinician review.” Inspect the parsed schedule and questions, then approve.
+1. Tap **Talk to Ayuvox** at the bottom center. Say “Create a care plan for Ananya Sen”, then dictate “Monitor medication access for thirty days. Ask about pain, sleep and medication affordability. Check in every evening at six in Bengali. Flag medication access concerns for clinician review.” Inspect the parsed schedule and questions, then approve.
 2. From the lower-left account menu switch to **Patient**. Choose a language and begin the check-in. Listen to each approved question. For the access question, try “I could not afford my refill today.” Review and submit. The patient must consent before recording.
-3. Switch to **Clinician**. Open the individual weekly briefing and use its Listen control. Open the portfolio briefing for all assigned patients. In **Voice command**, ask about medication access concerns. Open the new case and inspect the original statement. Authorize its assignment to the synthetic programme.
+3. Switch to **Doctor**. Open the individual weekly briefing and use its Listen control. Open the portfolio briefing for all assigned patients. Tap **Talk to Ayuvox** and ask about medication access concerns. Open the new case and inspect the original statement. Authorize its assignment to the synthetic programme.
 4. Switch to **Support team**. Open that case, acknowledge it, review it, and record a fictional outcome. Switch to **Patient**, open **Follow-ups**, and verify or reopen the case. Open its history to see who performed each step.
 
 The seeded thirty-day journey is labeled synthetic and includes a previous resolved case. For a shorter presentation, start with the existing open access concern. Report text is computed from the current longitudinal record and spoken on request. Scheduled check-ins are surfaced in the app. No outbound calling, emergency dispatch or external safety-report submission is configured.

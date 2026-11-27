@@ -1,5 +1,14 @@
-import {appState as s,h,btn,box,kv,list,date,tag,heading,getPatient,modal,kinds,statusName,tone} from './ui.mjs';
-export function concerns(){const cs=s.data.concerns;const filters=['all','open','resolved','affordability','safety'];const tab=s.filter;const visible=cs.filter(c=>tab==='all'||(tab==='open'?c.status!=='resolved':tab==='resolved'?c.status==='resolved':c.kind===tab));const isPharma=s.session.role==='pharma';return heading(isPharma?'Programme cases':s.session.role==='patient'?'Your follow-ups':'Concern queue',isPharma?'Review the cases authorized for this synthetic support programme.':'Track reported concerns through review and patient verification.')+`<div class="tabs">${filters.map(k=>btn(kinds[k]||k[0].toUpperCase()+k.slice(1),'filter',k,k===tab?'active':'')).join('')}</div>`+box('Case register',list(visible,c=>`<div class="entry"><div class="row spread"><span class="kicker">${h(kinds[c.kind])}</span>${tag(statusName(c.status),tone(c.status))}</div><h3>${h(c.summary)}</h3><p>${h(getPatient(c.patientId)?.name||'Programme participant')} · ${h(date(c.at,true))}</p><div class="row spread"><span class="tiny">Assigned to ${h(c.assignee||'care team')}</span>${btn('Review case','case',c.id,'rightlink','arrow')}</div></div>`,'No cases match this view.'))}
+import {appState as s,h,icon,btn,box,kv,list,date,tag,heading,getPatient,modal,kinds,statusName,tone} from './ui.mjs';
+export function concerns(){
+ const all=s.data.concerns,tab=s.filter;
+ const roles={pharma:'Support requests',patient:'Your follow-ups',doctor:'Patient follow-ups'};
+ const filters={all:'All',open:'Open',resolved:'Resolved',affordability:'Medication access',safety:'Safety review'};
+ const rows=all.filter(c=>tab==='all'||(tab==='open'?c.status!=='resolved':tab==='resolved'?c.status==='resolved':c.kind===tab));
+ const intro=s.session.role==='pharma'?'Cases shared with your programme by a clinician.':'';
+ return heading(roles[s.session.role],intro)+`<div class="tabs" aria-label="Filter follow-ups">${Object.entries(filters).map(([key,label])=>btn(label,'filter',key,key===tab?'active':'')).join('')}</div>`+
+  `<section class="panel case-list">${list(rows,c=>`<button type="button" class="case-row" data-act="case" data-ref="${h(c.id)}">
+  <span class="follow-icon">${icon(c.kind==='affordability'?'inbox':'flag',18)}</span><span class="follow-copy"><strong>${h(c.summary)}</strong><small>${h(getPatient(c.patientId)?.name||'Shared case')} · ${h(date(c.at))}</small></span>${tag(statusName(c.status),tone(c.status))}${icon('right',16)}</button>`,'No matching cases.')}</section>`;
+}
 const pharmaStatus={assigned:['acknowledged','Acknowledge case'],acknowledged:['in_review','Begin review'],in_review:['verification_pending','Request patient verification']};
 export function showCase(id){const c=s.data.concerns.find(x=>x.id===id);if(!c)throw new Error('Case unavailable.');const role=s.session.role,p=getPatient(c.patientId);let action='';
  if(role==='doctor'&&c.status==='reported'){if(c.kind==='clinical')action=btn('Record clinician review','caseStep','verification_pending','button');else if(p?.consent.sharing)action=btn('Review sharing request','startShare',id,'button','hub');else action='<p class="aside-note">Programme sharing consent is withheld.</p>'}

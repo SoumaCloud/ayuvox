@@ -12,7 +12,7 @@ export const empty=text=>`<p class="empty">${h(text)}</p>`;
 export const kv=(key,val)=>`<div class="kv"><span>${h(key)}</span><strong>${h(val)}</strong></div>`;
 export const list=(items,display,hint='Nothing to show yet.')=>items.length?items.map(display).join(''):empty(hint);
 export const avatar=(p,index=0)=>`<span aria-hidden="true" class="avatar av${index%4}">${h(p?.initials||'AX')}</span>`;
-export const heading=(title,summary='',action='')=>`<div class="page-heading"><div><div class="kicker">${h(({doctor:'Clinician workspace',patient:'Patient workspace',pharma:'Pharmaceutical workspace'})[appState.session.role])}</div><h1>${h(title)}</h1>${summary?`<p>${h(summary)}</p>`:''}</div>${action}</div>`;
+export const heading=(title,summary='',action='')=>`<header class="page-heading"><div><h1>${h(title)}</h1>${summary?`<p>${h(summary)}</p>`:''}</div>${action}</header>`;
 export const statusName=value=>({in_review:'In review',verification_pending:'Awaiting verification',reported:'Reported',assigned:'Assigned',acknowledged:'Acknowledged',resolved:'Resolved',active:'Active',paused:'Paused',draft:'Draft',superseded:'Superseded',ended:'Ended'}[value]||value);
 export const kinds={affordability:'Medication access',safety:'Safety case draft',clinical:'Clinical review'};
 export const getPatient=id=>appState.data.patients.find(p=>p.id===id);
