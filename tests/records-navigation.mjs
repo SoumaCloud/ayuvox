@@ -47,6 +47,18 @@ try{
   assert.equal(lab.value,98);assert.equal(lab.revisions[0].value,97);
   assert.equal(lab.reason,'Fictional transcription correction');
 
+  // A second clinician tab saves while the first tab still displays the previous revision.
+  await click(button('correctLab',lab.id));
+  const captured=Number(select('#correctform').dataset.revision);
+  assert.equal(captured,lab.revision);
+  const concurrent=await apiAction({type:'correctMeasurement',measurementId:lab.id,expectedRevision:captured,
+    value:99,unit:lab.unit,source:lab.source,measuredAt:lab.measuredAt,reason:'Independent synthetic correction.'});
+  assert.equal(concurrent.status,200);
+  field('labValue',100);field('labReason','Stale first-tab correction.');
+  await submit('correctform',()=>requests.at(-1)?.status===409);
+  assert.equal((await view()).measurements.find(m=>m.id===lab.id).value,99);
+  await click('dialog[open] [data-act="close"]');
+
   await talk('Open Smira');
   await click(button('demoPatient',p.id));
   await until('new patient session',()=>select('#lang'));

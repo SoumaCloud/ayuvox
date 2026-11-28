@@ -20,10 +20,10 @@ export function parseIntake(instruction){
  const preferred=Object.entries(languageNames).filter(([,label])=>new RegExp('\\b'+label+'\\b','i').test(normalized));
  return {name,age:age?.[1]||age?.[2]||'',condition,language:preferred.length===1?preferred[0][0]:'',medications:medication,instruction:careAt>=0?normalized.slice(careAt):''};
 }
-export function intakeModal(utterance=''){
- const p=parseIntake(utterance);
+export function intakeModal(utterance='',fields=null){
+ const p=fields?{...parseIntake(''),...fields}:parseIntake(utterance);
  modal('New synthetic patient',`<p class="context">Review the patient details and care instructions before saving.</p>
- ${utterance?`<details><summary>Original instruction</summary><p class="context">${h(utterance)}</p></details>`:btn('Use spoken example','intakeExample','','textbtn','wave')}
+ ${utterance?`<details><summary>Original instruction</summary><p class="context">${h(utterance)}</p></details>`:'<div class="row">'+btn('Answer by voice','guidedIntake','','linebtn','mic')+btn('Use spoken example','intakeExample','','textbtn','wave')+'</div>'}
  <form id="intakeform"><div class="field-pair">${input('newName','Patient name',p.name,'text','required maxlength="100"')}${input('newAge','Age in years',p.age,'number','required min="0" max="125" step="1"')}</div>
  ${input('newCondition','Condition / reason for follow-up',p.condition,'text','maxlength="480"')}
  <div class="field-pair"><label class="fieldlabel">Preferred language<select class="field" id="newLang" required><option value="">Choose a language</option>${langOptions(p.language)}</select></label>${input('newMedications','Current medications (optional)',p.medications,'text','maxlength="500" placeholder="Separate medicines with commas"')}</div>

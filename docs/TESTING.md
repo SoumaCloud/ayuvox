@@ -4,7 +4,7 @@ Run these commands from the application directory on Node 22.16 or newer. Use on
 
 ## Automated workflow checks
 
-`npm test` passed 65 of 65 tests on Node 24.12.0. The suite runs the same domain modules and HTTP request handler that the app serves. It also tests the browser voice adapter with simulated microphones, recognizers and provider responses.
+`npm test` passed 68 of 68 tests on Node 24.12.0. The suite runs the same domain modules and HTTP request handler that the app serves. It also tests the browser voice adapter with simulated microphones, recognizers and provider responses.
 
 - The doctor compiles a spoken-style instruction, reviews and approves its Bengali monitoring configuration, then approves a change to its scheduled time. Unapproved drafts remain inaccessible to the patient.
 - The patient submits a Bengali answer. Both briefings reference the original evidence, including the conversation and protocol version. The support programme receives a case only after clinician assignment with patient consent.
@@ -55,9 +55,15 @@ From the application directory on Node 24:
 npm install --prefix /tmp/ayuvox-ui-check jsdom@16.7.0
 JSDOM_MODULE=/tmp/ayuvox-ui-check/node_modules/jsdom/lib/api.js node tests/voice-navigation.mjs
 JSDOM_MODULE=/tmp/ayuvox-ui-check/node_modules/jsdom/lib/api.js node tests/records-navigation.mjs
+JSDOM_MODULE=/tmp/ayuvox-ui-check/node_modules/jsdom/lib/api.js node tests/guided-intake.mjs
+JSDOM_MODULE=/tmp/ayuvox-ui-check/node_modules/jsdom/lib/api.js node tests/spoken-replies-navigation.mjs
 ```
 
-The records integration suite passed using the same DOM, real handlers and SQLite store. It populated an editable patient intake from a synthetic utterance, saved a clinician-reviewed lab result and a patient-reported meter reading, retained both correction histories, rejected cross-author edits, and activated the plan only after the new patient granted monitoring consent. A stockroom exercise created an item, received and issued stock, and submitted two concurrent requests for the last pack. Exactly one succeeded, leaving a zero balance and one matching movement.
+The guided intake test passed through the central Talk control, eight sequential questions and an editable review. It verified spoken age and duration, an interrupted answer, pause and repeat, and a single write after explicit save. Both question playback and recognition used simulated devices.
+
+The records integration suite passed using the same DOM, real handlers and SQLite store. It populated an editable patient intake from a synthetic utterance, saved a clinician-reviewed lab result and a patient-reported meter reading, retained both correction histories, rejected stale edits from a second tab and cross-author edits, and activated the plan only after the new patient granted monitoring consent. A stockroom exercise created an item, received and issued stock, and submitted two concurrent requests for the last pack. Exactly one succeeded, leaving a zero balance and one matching movement.
+
+The spoken-reply integration passed with simulated English, Hindi and Bengali device voices. Hindi navigation acknowledgements selected the matching voice and triggered one synthesis request. Muting suppressed automatic feedback and persisted in the same workspace. Bengali replies for the clinician, patient and programme cited their respective visible totals. Explicit playback with automatic feedback muted matched one manual playback. No microphone capture remained active while synthesis received any of these utterances. This check verifies text, selected voice and event sequencing. Audible output still needs a device test.
 
 The two mobile metadata tests passed. The built Worker also served its app entry, manifest, maskable icon, information page, robots file and sitemap with their expected responses. Browser automation could not start Chrome on this host, so screenshot-level layout, installation on an actual phone and acoustic voice performance remain unverified. [Phone installation instructions](MOBILE.md)
 
@@ -68,11 +74,4 @@ The two mobile metadata tests passed. The built Worker also served its app entry
 3. Deny microphone permission and test the editable answer fallback. Interrupt playback on the first device, then retry. Confirm local language voice availability on each device used at the event.
 4. Open the individual weekly report, listen, and follow one evidence link. Open the portfolio briefing and verify that it uses only the clinician's assigned patients.
 
-Physical microphone accuracy, actual Wispr dictation, audible playback, regional voice availability and provider latency require device testing. The mocked speech tests cannot verify them. Telephone dialing and external pharmaceutical submission are outside the implemented workflow.
-
-
-## Expanded patient and programme workflow
-
-The records interaction suite passed through the actual forms, request handler and SQLite store. It covers dictated intake review, editing a profile, consent before approval, entering and correcting a clinician-reviewed lab, entering and correcting a patient-reported glucose value, restricted access and two concurrent requests for the final pack. Run tests/records-navigation.mjs with the same JSDOM_MODULE as the voice navigation suite. The activation SQL check passed on PGlite including code replacement, replay rejection, clinician scope and direct patient membership. Run supabase/check-activation.mjs with the same AYUVOX_PGLITE setting as the policy suite.
-
-Telephone tests exercise signed provider fixtures, scheduled dispatch reservation, confirmation, refusal and withdrawal. No real patient phone received a call.
+Physical microphone accuracy, actual Wispr dictation, audible playback, regional voice availability and provider latency require device testing. The optional telephone adapter was exercised with signed provider fixtures, including scheduled dispatch reservation, confirmation, refusal and withdrawal. Physical telephone delivery and external pharmaceutical submission were not tested.

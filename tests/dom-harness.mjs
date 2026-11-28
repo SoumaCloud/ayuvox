@@ -118,9 +118,10 @@ async function talk(command,{osInsertion=false}={}){
     recognition.say(partial,false);
     await until('interim transcript',()=>text('#talk-interim').includes(partial));
     assert.equal(input.value,'','an interim transcript was treated as final');
-    recognition.say(command,true);
+    const commandMic=recognition;
+    commandMic.say(command,true);
     await until('spoken navigation dispatched',()=>!select(sheet));
-    assert.ok(recognition.stopped,'microphone did not stop after a final result');
+    assert.ok(commandMic.stopped,'microphone did not stop after a final result');
     spoken++;
   }
   if(osInsertion)await click(sheet+' [data-talk="continue"]');
