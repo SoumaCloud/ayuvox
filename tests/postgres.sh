@@ -20,7 +20,9 @@ create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 grant usage on schema auth to authenticated,service_role;
 SQL
-sed -e '/^begin;$/d' -e '/^commit;$/d' "$root/supabase/migrations/001_ayuvox.sql" 
+for migration in "$root"/supabase/migrations/*.sql; do
+  sed -e '/^begin;$/d' -e '/^commit;$/d' "$migration"
+done
 node --input-type=module - "$root" <<'JS'
 import { pathToFileURL } from 'node:url';
 const {seed,execute}=await import(pathToFileURL(process.argv[2]+'/core/engine.mjs'));

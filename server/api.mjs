@@ -1,3 +1,5 @@
+import {telephoneEnabled,telephoneGateway,telephonePreferences} from './telephone.mjs';
+import {compile} from '../core/protocol.mjs';
 import {project,execute} from '../core/engine.mjs';
 import {demoStore} from './store.mjs';
 import {configured,supabase,problem} from './supabase.mjs';
@@ -41,8 +43,12 @@ export async function api(req,env) {
     const digest=!live&&token?await hash(token):null;
     const row=digest?await demo.session(digest):null;
     const voiceRealtime=live && Boolean(env.OPENAI_API_KEY);
+    if(path==='/api/calls/dispatch'||path==='/api/calls/hook')return await telephoneGateway(req,env,store);
     const body=post?await readBody(req):null;
-    function demoIdentity(r){return {userId:'demo-'+r.role,role:r.role,tenantId:r.workspace,patientId:'p1',patientIds:r.role==='doctor'?['p1','p2','p3']:['p1']};}
+    function demoIdentity(r){
+      const [role,id='p1']=r.role.split(':');
+      return {userId:role==='patient'?'demo-patient-'+id:'demo-'+role,role,tenantId:r.workspace,patientId:id,patientIds:role==='doctor'?['p1','p2','p3']:[id]};
+    }
     if(path==='/api/login' && post){
       let value,seconds,identity;
       if(live){
@@ -54,11 +60,19 @@ export async function api(req,env) {
         if(!ROLES.includes(body.role))throw problem(400,'Choose a demo role.');
         const workspace=row?.workspace || await demo.newWorkspace();
         value=crypto.randomUUID()+crypto.randomUUID();
-        await demo.saveSession(await hash(value),workspace,body.role);
+        let target=row?demoIdentity(row).patientId:'p1';
+        if(body.patientId!==undefined){
+          if(!row||demoIdentity(row).role!=='doctor'||body.role!=='patient')throw problem(403,'Choose a patient from the doctor dashboard.');
+          const view=project((await demo.read(workspace)).state,demoIdentity(row));
+          if(!view.patients.some(p=>p.id===body.patientId))throw problem(403,'Patient unavailable.');
+          target=body.patientId;
+        }
+        const selected=body.role+':'+target;
+        await demo.saveSession(await hash(value),workspace,selected);
         if(digest)await demo.logout(digest);
-        seconds=7*86400;identity=demoIdentity({role:body.role,workspace});
+        seconds=7*86400;identity=demoIdentity({role:selected,workspace});
       }
-      return json({mode,role:identity.role,voiceRealtime},200,{'Set-Cookie':issue(req,name,value,seconds)});
+      return json({mode,role:identity.role,needsEnrollment:!!identity.needsEnrollment,voiceRealtime},200,{'Set-Cookie':issue(req,name,value,seconds)});
     }
     if(path==='/api/logout' && post){
       if(live && token){try{await store.logout(token);}catch(e){if(e.status!==401)throw e;}}
@@ -69,9 +83,27 @@ export async function api(req,env) {
     if(live && token) {
       try{session=await store.identify(token);}catch(e){if(e.status!==401 || path!=='/api/session')throw e;}
     }else if(row)session=demoIdentity(row);
-    if(path==='/api/session' && !post)return json({mode,role:session?.role||null,scope:session?await hash(session.tenantId+':'+session.userId):null,voiceRealtime});
+    if(path==='/api/session' && !post)return json({mode,role:session?.role||null,telephoneEligible:Boolean(live&&session&&telephoneEnabled(env,session)),needsEnrollment:!!session?.needsEnrollment,scope:session?await hash(session.tenantId+':'+session.userId):null,voiceRealtime});
     if(!session) throw problem(401,'Please enter your workspace.');
+    if(path==='/api/redeem'&&post&&live){
+      if(!session.needsEnrollment||typeof body.code!=='string'||!(/^[A-Fa-f0-9]{32}$/).test(body.code))throw problem(400,'Enter your unused activation code.');
+      await store.enrollmentRpc('redeem',token,{code_hash:await hash(body.code.toLowerCase())});
+      return json({linked:true});
+    }
+    if(!session.role)throw problem(403,'Link your account to your patient dashboard first.');
+    if(path==='/api/preview'&&post){
+      if(session.role!=='doctor')throw problem(403,'Doctor access required.');
+      if(typeof body.instruction!=='string'||body.instruction.length>3000)throw problem(400,'Enter up to 3,000 characters.');
+      return json(compile(body.instruction));
+    }
+    if(path==='/api/calls/preferences')return await telephonePreferences(req,env,session,store,body);
     const snapshot=await store.read(session.tenantId);
+    if(path==='/api/enrollment'&&post&&live){
+      if(session.role!=='doctor'||!project(snapshot.state,session).patients.some(p=>p.id===body.patientId))throw problem(403,'Patient unavailable.');
+      const code=crypto.randomUUID().replaceAll('-','');
+      const expiresAt=await store.enrollmentRpc('issue',token,{target_patient:body.patientId,code_hash:await hash(code)});
+      return json({code,expiresAt});
+    }
     if(!snapshot)throw problem(404,'Workspace unavailable.');
     if(path==='/api/workspace' && !post)return json(project(snapshot.state,session));
     if(path==='/api/voice/session' && post){

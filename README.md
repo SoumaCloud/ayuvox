@@ -2,6 +2,25 @@
 
 A runnable voice-led care coordination app for clinicians, patients and an authorized pharmaceutical support programme. Open the app directly in the clinician workspace and switch demo roles from the account menu. Each new browser session without a demo cookie starts its own synthetic clinic. The same browser can move one case across all three roles. The dashboard, reports and history all come from those records.
 
+## Every Voice Deserves Care
+
+A doctor can introduce a new patient in one spoken instruction, review the patient details and approve a daily check-in plan. A patient can speak or type their answers, see their own readings and correct a mistake. The clinician's weekly report links back to what the patient actually said. When medication cost becomes a barrier, the care team can share the authorized concern with programme staff and ask the patient to verify the outcome.
+
+[Open the private app](https://ayuvox-care-workspace.jovialbunting2.chatgpt.site) · [Phone installation](docs/MOBILE.md) · [Feature reference](docs/RESEARCH.md) · [Verification evidence](docs/TESTING.md)
+
+### Try Smira's patient journey
+
+1. From **Hello, Doctor**, tap **Talk to Ayuvox**. Say “New patient Miss Smira, age 42, has type 2 diabetes. Ask about blood sugar and sleep daily at six PM for thirty days in English. Flag concerns for clinician review.” Use a fictional condition supplied by the clinician. Review the editable details and questions before saving.
+2. Open Smira's record. Record a fictional lab result with its unit, date and source. Correct it to see the prior entry and reason. The chart keeps glucose measurements in their original units.
+3. Open the patient demo from Smira's record. Grant monitoring consent. Return as doctor to approve the proposed plan. Back in Smira's dashboard, enter her reading, complete the approved questions and inspect her weekly report. In Supabase mode each person signs in with their own account. A doctor can issue a one-use activation code that links an unassigned authenticated patient to precisely one record.
+4. Switch to the support team to see the synthetic stockroom. Add an item, receive or issue stock, set the reorder level and inspect the movement log. Programme staff have no access to the patient lab chart.
+
+### Phone access and calls
+
+The app runs in a phone browser and can be added to the home screen. The private demo requires permission to open the hosted app. On iPhone, open Safari's Share menu and choose **Add to Home Screen**. On Android, open Chrome's menu and choose **Install app** or **Add to Home screen**.
+
+Wispr Flow inserts dictation into the focused field. Browser speech handles in-app questions and playback. The optional Twilio adapter can call one verified, opted-in synthetic tester for a scheduled English check-in. It needs a configured Supabase clinic, a voice-enabled number, public signed webhook and scheduler. The demo has no connected phone line. [Telephone setup](docs/CALLS.md)
+
 ## Run on your Mac
 
 Install Node.js 22.16 or later, open a terminal in this directory, then run:
@@ -25,7 +44,7 @@ The seeded thirty-day journey is labeled synthetic and includes a previous resol
 
 ## Connect a dedicated synthetic Supabase clinic
 
-Apply `supabase/migrations/001_ayuvox.sql` in your project. Create three synthetic email/password accounts and grant their clinic memberships as shown in [Database setup](docs/DATABASE.md). Copy `.env.example` to `.env` and set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` on the server. Restart the app. All three roles then use Supabase Auth and PostgreSQL, with email sign-in replacing the demo switcher. Missing configuration fails closed if any of the three settings is present. Supabase sign-in lasts for the access token's lifetime and then requires another sign-in.
+Apply all SQL files in `supabase/migrations/` in numeric order (001–003) to your dedicated synthetic project. Create three synthetic email/password accounts and grant their clinic memberships as shown in [Database setup](docs/DATABASE.md). Copy `.env.example` to `.env` and set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` on the server. Restart the app. All three roles then use Supabase Auth and PostgreSQL, with email sign-in replacing the demo switcher. Missing configuration fails closed if any of the three settings is present. Supabase sign-in lasts for the access token's lifetime and then requires another sign-in.
 
 The optional transcription provider also requires `OPENAI_API_KEY` on the server. The app restricts token creation to an authenticated patient with an active protocol and monitoring consent. Never put a privileged key in browser code or commit a secrets file. Use the hosting provider's secret settings when deploying.
 
@@ -45,3 +64,10 @@ The optional transcription provider also requires `OPENAI_API_KEY` on the server
 Run `npm test` for the automated suite and `node tests/http.mjs http://127.0.0.1:4173` against the running local app. Packaging for the hosted Worker requires `npm ci && npm run build`. See [test evidence](docs/TESTING.md), [workflow and API](docs/ARCHITECTURE.md), and [voice setup and device checks](docs/VOICE.md).
 
 This prototype uses reviewed, bounded monitoring topics and deterministic routing. It records statements as patient-reported, leaves medication identity unconfirmed when uncertain, and requires clinician approval before sharing. It cannot establish a diagnosis or drug causality. Unsupported language, signs of distress outside the supported patterns, and muted or missing audio can require human review. Nothing in the app guarantees a clinician has seen a new concern.
+
+
+## Hosting on your own domain
+
+The included Worker build serves the app and its assets. The Node server can also run behind an HTTPS reverse proxy. For container hosting, build the supplied Dockerfile, set AYUVOX_PUBLIC_ORIGIN to the exact HTTPS origin, forward its original Host header, and route traffic to port 4173. Mount a persistent writable volume at /app/.runtime for the SQLite demo and rate limits. Configure Supabase and phone secrets only on the server. The default Node launch listens only on localhost. The Dockerfile is supplied for deployment; the container image was not run during this release.
+
+Only /about appears in the app sitemap. Patient records, clinical dashboards and API responses remain excluded from indexing. The deployed prototype uses synthetic data and still needs live provider validation, operational monitoring and clinical review before consideration for use with real patients.

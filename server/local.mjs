@@ -14,15 +14,19 @@ if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='demo_se
   catch(e){db.exec('ROLLBACK');throw e;}
 }
 const env={...process.env,DB:{prepare(sql){const s=db.prepare(sql);return {bind(...args){return {first:()=>s.get(...args),run:()=>({meta:s.run(...args)})};}};} }};
+// For a TLS-terminating proxy, pin the public origin. Never infer HTTPS from a client header.
+const external=process.env.AYUVOX_PUBLIC_ORIGIN ? new URL(process.env.AYUVOX_PUBLIC_ORIGIN) : null;
+if(external&&(external.protocol!=='https:'||external.href!==external.origin+'/')) throw Error('Use a single HTTPS public origin.');
+const bind=external?'0.0.0.0':'127.0.0.1';
 const port=Number(process.env.PORT||4173);
 http.createServer(async (request,response)=>{
   try {
     const host=request.headers.host;
-    if(!host || !/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(host)) {response.writeHead(403);response.end();return;}
+    if(!host || (external ? host!==external.host : !/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(host))) {response.writeHead(403);response.end();return;}
     const init={method:request.method,headers:request.headers};
     if(request.method!=='GET'&&request.method!=='HEAD') Object.assign(init,{body:request,duplex:'half'});
-    const result=await createHandler(await assets())(new Request('http://'+host+request.url,init),env);
+    const result=await createHandler(await assets())(new Request((external?.origin||'http://'+host)+request.url,init),env);
     response.writeHead(result.status,Object.fromEntries(result.headers));
     response.end(Buffer.from(await result.arrayBuffer()));
   }catch{response.writeHead(500);response.end('Request failed.');}
-}).listen(port,'127.0.0.1',()=>console.log('Ayuvox is running at http://127.0.0.1:'+port));
+}).listen(port,bind,()=>console.log('Ayuvox is running at '+(external?.origin||'http://127.0.0.1:'+port)));

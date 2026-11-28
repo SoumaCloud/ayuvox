@@ -14,7 +14,7 @@ try {
     create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
     grant usage on schema auth to authenticated;
     grant execute on function auth.uid() to authenticated;`);
-  await db.exec(await readFile(new URL('migrations/001_ayuvox.sql',import.meta.url),'utf8'));
+  for(const file of ['001_ayuvox.sql','002_clinical_inventory.sql']) await db.exec(await readFile(new URL('migrations/'+file,import.meta.url),'utf8'));
   await db.query('insert into auth.users select unnest($1::uuid[]) id',[ids.slice(2)]);
   for (const [id,t,role,p,ps] of [[doctor,t1,'doctor',null,['p1']],[patient,t1,'patient','p1',[]],[pharma,t1,'pharma',null,[]],[other,t2,'doctor',null,['p1','p2']]]){
     await db.query('insert into ayuvox_members values($1,$2,$3,$4,$5)',[id,t,role,p,ps]);
@@ -41,6 +41,17 @@ try {
   await user(pharma);assert.equal((await rows("select id from ayuvox_concerns where patient_id='p1'")).length,2);
   data=execute(data,ps,{type:'consent',patientId:'p1',monitoring:true,sharing:false});await save();
   await user(pharma);assert.equal((await rows("select id from ayuvox_concerns where patient_id='p1'")).length,0);
+  data=execute(data,ds,{type:'enroll',name:'Synthetic New Patient',age:40,language:'en',condition:'Clinician example'});
+  const enrolled=data.patients[0].id;
+  data=execute(data,ds,{type:'lab',patientId:enrolled,name:'Blood glucose',value:105,unit:'mg/dL',source:'Fictional report',measuredAt:new Date().toISOString()});
+  await save();await user(doctor);
+  assert.ok((await rows('select id from ayuvox_patients')).some(r=>r.id===enrolled));
+  assert.equal((await rows('select patient_id from ayuvox_measurements')).length,1);
+  assert.equal(await count('ayuvox_inventory'),0);
+  await user(patient);assert.equal(await count('ayuvox_measurements'),0);
+  await user(pharma);assert.equal(await count('ayuvox_measurements'),0);assert.equal(await count('ayuvox_enrollments'),0);
+  assert.equal(await count('ayuvox_inventory'),1);
+  await assert.rejects(db.query('update ayuvox_inventory set quantity=0'),/permission denied/);
   await user(other);assert.deepEqual(await rows('select distinct tenant_id from ayuvox_conversations'),[{tenant_id:t2}]);
   await db.exec('reset role; set role anon');await assert.rejects(db.query('select * from ayuvox_patients'),/permission denied/);
   console.log('PostgreSQL migration, graph, role grants, tenant and patient isolation, case assignment, and consent revocation passed.');

@@ -1,3 +1,4 @@
+import {enrollPatient,editPatient,reviewedLab,recordReading,correctMeasurement,canCorrect,captureGlucose,updateStock} from './clinical-records.mjs';
 import {compile,compileSchedule} from './protocol.mjs';
 import {concernLabel,reviewReasons} from './observations.mjs';
 import {DAY} from './seed.mjs';
@@ -12,11 +13,11 @@ function check(session,state){
   if(!session?.userId || !session.tenantId || !roles.includes(session.role) || (state.tenantId && state.tenantId!==session.tenantId)) fail('Workspace access denied.',403);
 }
 function requireRole(s,role){if(s.role!==role)fail('This action needs a different workspace role.',403);}
-function patientAccess(s,id){
-  return s.role==='patient' ? s.patientId===id : s.role==='doctor' && (s.patientIds??[s.patientId]).includes(id);
+function patientAccess(state,s,id){
+  return s.role==='patient' ? s.patientId===id : s.role==='doctor' && ((s.patientIds??[s.patientId]).includes(id) || state.patients.some(p=>p.id===id && p.ownerId===s.userId));
 }
 function getPatient(state,s,id) {
-  if(!patientAccess(s,id)) fail('Patient is outside this workspace.',403);
+  if(!patientAccess(state,s,id)) fail('Patient is outside this workspace.',403);
   const patient=state.patients.find(p=>p.id===id);
   if(!patient)fail('Patient unavailable.',404);
   return patient;
@@ -32,7 +33,7 @@ function getRow(rows,id) {
 function shared(state,c){
   return c.kind!=='clinical' && ['assigned','acknowledged','in_review','verification_pending','resolved'].includes(c.status) && state.patients.some(p=>p.id===c.patientId && p.consent.sharing);
 }
-function weekly(patient,conversations,observations,concerns,asOf){
+function weekly(patient,conversations,observations,concerns,measurements,asOf){
   const cutoff=asOf-7*DAY,previous=cutoff-7*DAY;
   const visits=conversations.filter(c=>c.patientId===patient.id);
   const recent=visits.filter(c=>Date.parse(c.at)>=cutoff);
@@ -40,11 +41,17 @@ function weekly(patient,conversations,observations,concerns,asOf){
   const ids=new Set(recent.map(c=>c.id));
   const evidence=observations.filter(o=>ids.has(o.conversationId));
   const open=concerns.filter(c=>c.patientId===patient.id && c.status!=='resolved');
-  const example=open[0]?.evidence || evidence[0]?.quote;
+  const amended=new Set(measurements.filter(m=>m.revisions?.length).map(m=>m.observationId));
+  const example=open.find(c=>!amended.has(c.observationId))?.evidence || evidence.find(o=>!amended.has(o.id))?.quote;
   const missedQuestions=recent.reduce((n,c)=>n+(c.unanswered?.length||0),0);
   const topics=[...new Set(evidence.map(o=>o.topic))].join(', ');
+  const measured=measurements.filter(m=>m.patientId===patient.id && Date.parse(m.measuredAt)>=cutoff && Date.parse(m.measuredAt)<=asOf);
+  const latestByType=new Map();
+  for(const m of measured){const key=m.name.toLowerCase()+'|'+m.unit;if(!latestByType.has(key)) latestByType.set(key,m);}
+  const readings=[...latestByType.values()].slice(0,4);
+  const measurementText=readings.map(m=>' Latest '+m.name+' in this period: '+m.value+' '+m.unit+' ('+m.verification+').').join('');
   const report=patient.name+' completed '+recent.length+' check-ins in the last seven days, compared with '+prior.length+' in the preceding week. '+open.length+' concerns await follow-up.'+(topics?' Reported topics included '+topics+'.':'')+(missedQuestions?' '+missedQuestions+' approved questions were unanswered.':'')+(example?' The patient reported, “'+example+'”':'');
-  return {patientId:patient.id,text:report,evidenceIds:[...new Set([...(open[0]?[open[0].observationId]:[]),...evidence.map(o=>o.id)])],since:new Date(cutoff).toISOString(),completed:recent.length,previousCompleted:prior.length,openConcerns:open.length};
+  return {patientId:patient.id,text:report+measurementText,measurementIds:readings.map(m=>m.id),evidenceIds:[...new Set([...(open[0]?[open[0].observationId]:[]),...evidence.map(o=>o.id)])],since:new Date(cutoff).toISOString(),completed:recent.length,previousCompleted:prior.length,openConcerns:open.length};
 }
 // India observes one offset all year; compute wall-clock slots independent of host TZ.
 function scheduled(protocol,asOf,visits){
@@ -71,16 +78,18 @@ function latest(rows){return [...rows].sort((a,b)=>b.at.localeCompare(a.at));}
 export function project(state,session,asOf=Date.now()){
   check(session,state);
   const pharma=session.role==='pharma';
-  const concerns=latest(state.concerns.filter(c=>pharma?shared(state,c):patientAccess(session,c.patientId))).map(caseDetails);
-  const patients=pharma?[]:state.patients.filter(p=>patientAccess(session,p.id));
-  const select=rows=>pharma?[]:latest(rows.filter(r=>patientAccess(session,r.patientId)));
+  const concerns=latest(state.concerns.filter(c=>pharma?shared(state,c):patientAccess(state,session,c.patientId))).map(caseDetails);
+  const patients=pharma?[]:state.patients.filter(p=>patientAccess(state,session,p.id));
+  const select=rows=>pharma?[]:latest(rows.filter(r=>patientAccess(state,session,r.patientId)));
   const conversations=select(state.conversations),observations=select(state.observations);
   const protocols=select(state.protocols).filter(p=>session.role!=='patient'||p.status!=='draft').map(p=>scheduled(p,asOf,conversations));
-  const reports=patients.map(p=>weekly(p,conversations,observations,concerns,+new Date(asOf)));
+  const measurements=(state.measurements||[]).filter(m=>patientAccess(state,session,m.patientId)).sort((a,b)=>b.measuredAt.localeCompare(a.measuredAt)||b.recordedAt.localeCompare(a.recordedAt)).map(m=>({...m,canCorrect:canCorrect(m,session),revision:m.revision||1,revisions:m.revisions||[]}));
+  const inventory=pharma?(state.inventory||[]):[];
+  const reports=patients.map(p=>weekly(p,conversations,observations,concerns,measurements,+new Date(asOf)));
   const open=concerns.filter(c=>c.status!=='resolved');
   const briefing=pharma?{text:open.length+' shared support cases await follow-up.',evidenceIds:[]}:
     {text:'Across '+patients.length+' assigned patients, '+reports.reduce((n,r)=>n+r.completed,0)+' check-ins were recorded in the past seven days. '+open.length+' concerns remain open, including '+open.filter(c=>c.kind==='affordability').length+' medication access concerns.',evidenceIds:[...new Set(reports.flatMap(r=>r.evidenceIds))]};
-  return structuredClone({role:session.role,patients,protocols,conversations,observations,concerns,reports,briefing,synthetic:true});
+  return structuredClone({role:session.role,patients,protocols,conversations,observations,concerns,measurements,inventory,reports,briefing,synthetic:true});
 }
 function compileDraft(state,s,a,at) {
   requireRole(s,'doctor');const patient=getPatient(state,s,a.patientId);
@@ -136,6 +145,7 @@ function record(state,s,a,at){
   for(const turn of turns){
     const obs={id:globalThis.crypto.randomUUID(),patientId:patient.id,at,recordedAt:at,topic:turn.topic,quote:turn.answer,conversationId:conversation.id,protocolId:p.id,protocolVersion:p.version,verification:'patient-reported',synthetic:true};
     state.observations.unshift(obs);
+    captureGlucose(state,obs,s);
     for(const kind of reviewReasons(turn.answer,turn.topic,p)){
       const existing=state.concerns.find(c=>c.patientId===patient.id&&c.kind===kind&&c.status!=='resolved' && c.evidence===turn.answer);
       if(existing){(existing.relatedObservationIds??=[]).push(obs.id);continue;}
@@ -149,6 +159,13 @@ function record(state,s,a,at){
 function consent(state,s,a,at){
   requireRole(s,'patient');const p=getPatient(state,s,a.patientId);
   if(typeof a.monitoring!=='boolean'||typeof a.sharing!=='boolean')fail('Select both consent preferences.');
+  if(!a.monitoring && state.telephoneGrant?.patientId===p.id){
+    state.telephoneGrant=null;
+    const run=state.telephoneRun;
+    if(run && !['committed','declined','expired','failed','withdrawn','disconnected'].includes(run.phase)){
+      run.phase='withdrawn';run.turns=[];delete run.pending;
+    }
+  }
   p.consent={monitoring:a.monitoring,sharing:a.sharing,updatedAt:at};
   if(!a.monitoring)for(const plan of state.protocols)if(plan.patientId===p.id&&plan.status==='active')plan.status='paused';
   if(!a.sharing)for(const c of state.concerns)if(c.patientId===p.id&&['assigned','acknowledged','in_review','verification_pending'].includes(c.status)){
@@ -184,6 +201,30 @@ export function execute(current,session,action){
   check(session,current);object(action);
   const state=structuredClone(current),at=now();
   switch(action.type){
+    case 'enroll':{
+      requireRole(session,'doctor');
+      const patientId=enrollPatient(state,session,action,at);
+      if(action.instruction!=null && action.instruction!=='') compileDraft(state,session,{patientId,instruction:action.instruction},at);
+      break;
+    }
+    case 'editPatient':{
+      requireRole(session,'doctor');const p=getPatient(state,session,action.patientId);
+      editPatient(p,session,action,at);break;
+    }
+    case 'reading':{
+      requireRole(session,'patient');const p=getPatient(state,session,action.patientId);
+      if(!p.consent.monitoring)fail('Monitoring consent is required.',403);
+      recordReading(state,session,action,at);break;
+    }
+    case 'correctMeasurement':{
+      const m=getRow(state.measurements||[],action.measurementId);
+      getPatient(state,session,m.patientId);correctMeasurement(m,session,action,at);break;
+    }
+    case 'lab':
+      requireRole(session,'doctor');getPatient(state,session,action.patientId);
+      reviewedLab(state,session,action,at);break;
+    case 'stockItem':case 'stockMove':case 'stockReorder':
+      requireRole(session,'pharma');updateStock(state,session,action,at);break;
     case 'compile':compileDraft(state,session,action,at);break;
     case 'reschedule':reschedule(state,session,action,at);break;
     case 'approve':approve(state,session,action,at);break;

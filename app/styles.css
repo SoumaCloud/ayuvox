@@ -74,3 +74,5 @@ table{font-size:13px}th{background:#f8faf7;border-top:1px solid #e7ece6;border-b
   .talk-dock{transition:background-color .16s,box-shadow .16s}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.field-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.compiled-card{border:1px solid var(--line);border-radius:12px;padding:13px;background:#f8faf6;margin:12px 0}.compiled-card h3{margin:2px 0 8px}.question-preview{margin:5px 0;font-size:13px;line-height:1.5}.question-preview:before{content:'•';margin-right:7px}.lab-chart{width:100%;height:94px;display:block;margin:10px 0 4px}.glucose-series{padding:6px 0 8px}.glucose-series+.glucose-series{border-top:1px solid var(--line)}.reading{font-size:28px;font-weight:600;letter-spacing:-1px;color:#265540}.activation-code{font:600 21px ui-monospace,monospace;overflow-wrap:anywhere;background:#edf3e9;padding:14px;border-radius:9px}.welcome .row{align-items:flex-end}.panel form .button{margin-top:8px}
+@media(max-width:480px){.field-pair{grid-template-columns:1fr;gap:0}.panelhead .row{gap:5px}}

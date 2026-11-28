@@ -32,9 +32,14 @@ export function supabase(env) {
     async identify(token) {
       const user=await call('/auth/v1/user',{token});
       const rows=await call('/rest/v1/ayuvox_members?select=tenant_id,role,patient_id,patient_ids&user_id=eq.'+encodeURIComponent(user.id),{token});
+      if(!rows.length)return {userId:user.id,role:null,needsEnrollment:true};
       if(rows.length!==1) throw problem(403,'Your account needs an assigned Ayuvox membership.');
       const m=rows[0];
       return {userId:user.id,tenantId:m.tenant_id,role:m.role,patientId:m.patient_id,patientIds:m.patient_ids};
+    },
+    async enrollmentRpc(name,token,body) {
+      try{return await call('/rest/v1/rpc/ayuvox_'+name,{method:'POST',token,body});}
+      catch(e){if(e.status===503)throw problem(409,'Check the activation code, patient assignment and database setup.');throw e;}
     },
     async read(id) {
       const path='/rest/v1/ayuvox_states?select=revision,state&tenant_id=eq.'+encodeURIComponent(id);

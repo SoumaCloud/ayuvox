@@ -1,5 +1,6 @@
 // The compiler recognizes a bounded set of reviewable monitoring instructions.
 export const questions = {
+  glucose: 'What was your blood glucose reading today, including the unit shown on your meter?',
   pain: 'How has your pain been since your last check-in?',
   sleep: 'How have you been sleeping?',
   appetite: 'How has your appetite been?',
@@ -10,6 +11,7 @@ export const questions = {
   recovery: 'How has your recovery been since your last check-in?'
 };
 const terms = {
+  glucose:/\b(?:glucose|blood sugar)\b/i,
   pain: /\bpain\b/i, sleep: /\bsleep/i, appetite: /\bappetite/i, mobility: /\b(mobility|walking)\b/i,
   adherence: /adherence|missed doses|taking (?:their |your )?(?:medicines?|medications?)/i,
   affordability: /afford|cost|medic(?:ation|ine) (?:availability|access)|getting (?:their |your )?(?:medicine|medication)/i,
@@ -55,7 +57,7 @@ export function compile(instruction) {
   if(escalationClauses.length>1)missing.push('Specify one review condition or select the single clinic escalation policy.');
   if(/(?:^|[.!?]\s*|\band\s+)(?:take|give(?! me )|inject|stop taking|skip|prescribe|administer|double|titrate)\s+/i.test(text))missing.push('Remove instructions that change treatment.');
   if(/\b(?:but not|except|exclude|avoid asking|do not ask|don't ask|do not monitor|don't monitor|instead of)\b/i.test(instruction)) missing.push('List only the questions you want to include.');
-  const unsupportedEscalation = escalation && !/clinic.{0,30}polic|medication (?:access|affordability|availability)|affordability|side effects?|adverse|(?:worsen\w*|severe|increas\w*) (?:pain|sleep|mobility|appetite|recovery)|(?:pain|sleep|mobility|appetite|recovery) (?:worsen\w*|increas\w*)|human (?:review|help)|(?:request|ask)s? (?:to speak |for )/i.test(escalation);
+  const unsupportedEscalation = escalation && !/flag (?:concerns|reported concerns) for clinician review|clinic.{0,30}polic|medication (?:access|affordability|availability)|affordability|side effects?|adverse|(?:worsen\w*|severe|increas\w*) (?:pain|sleep|mobility|appetite|recovery)|(?:pain|sleep|mobility|appetite|recovery) (?:worsen\w*|increas\w*)|human (?:review|help)|(?:request|ask)s? (?:to speak |for )/i.test(escalation);
   if (unsupportedEscalation || (escalation && /\b(?:and|or|unless|except)\b/i.test(escalation) && !/clinic.{0,30}polic/i.test(escalation))) missing.push('Choose the clinic escalation policy, medication access, a side effect, a request for help, or a worsening monitored symptom.');
   if (/\b(?:above|below|exceed\w*|at least|less than|greater than|threshold)\b|[<>]=?|\b\d+\s*\/\s*10\b/i.test(escalation||'')) missing.push('Use a supported review condition. Custom thresholds require a separate clinical policy.');
   if (/\b(?:prescribe|diagnose|administer|discontinue|titrate|inject|dispense|double|halve|increase the dose|lower the dose|change the dose)\b|\b(?:tell|advise|recommend|instruct)\b.{0,50}\b(?:take|stop|start|switch|increase|decrease|skip|reduce)\b|\b(?:stop|start|switch|change|increase|decrease|reduce)\s+(?:their |the |his |her |taking )?(?:insulin|metformin|aspirin|medicine|medication|dosage|dose|tablets?|pills?)\b|\b\d+(?:\.\d+)?\s*(?:mg|mcg|ml)\b/i.test(text)) missing.push('Keep the protocol limited to collecting observations and requesting clinician review.');

@@ -2,7 +2,7 @@ import {listen, finishListening, voiceCapabilities} from '../voice/browser.mjs';
 import {icon} from './icons.mjs';
 
 const language = tag => ['en','hi','bn'].includes(tag?.split('-')[0]) ? tag.split('-')[0] : 'en';
-const normalize = text => text.normalize('NFKC').toLowerCase().replace(/['’]s\b/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
+const normalize = text => text.normalize('NFKC').toLowerCase().replace(/['’]s\b/g, '').replace(/\b(?:mr|mrs|miss|ms)\.?\s+(?=\p{L})/gu,'').replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
 const wordIn = (text, term) => (' ' + text + ' ').includes(' ' + term + ' ');
 
 const sampleAliases = {
@@ -21,6 +21,7 @@ function namedPatient(text, patients) {
         wordIn(text, normalize(p.id))) full.push(p.id);
     else if (aliases.some(alias => alias.split(' ').some(word => word.length>=3 && wordIn(text,word)))) partial.push(p.id);
   }
+  if(full.length===1 && partial.length && !normalize(patients.find(p=>p.id===full[0]).name).includes(' '))throw new Error('Several records match that name. Open the patient directory and select the correct patient.');
   if (full.length > 1 || (!full.length && partial.length>1)) throw new Error('Use one full patient name for this command.');
   if (full.length && partial.length && !partial.every(other => {
     // A surname shared by the named record and another record is unambiguous
@@ -35,7 +36,7 @@ function namedPatient(text, patients) {
     for (const [i,w] of text.split(' ').entries()) {
       if (!words.includes(w)) continue;
       const next = text.split(' ')[i+1];
-      if (next && !words.includes(next) && !/^(?:weekly|report|briefing|record|please|now|care|monitoring|ask|show|and|for|has|needs|on|at|in|today|every|daily|with|to|follow|concerns|history|timetable|schedule|plan|check|patient|agent|protocol|s)$/.test(next)) {
+      if (next && !words.includes(next) && !/^(?:weekly|report|briefing|record|please|now|care|monitoring|ask|show|and|for|has|needs|on|at|in|today|every|daily|with|to|follow|labs|laboratory|blood|glucose|results|measurements|medications|concerns|history|timetable|schedule|plan|check|patient|agent|protocol|s)$/.test(next)) {
         throw new Error('Use the full patient name shown in your patient list.');
       }
     }
@@ -86,6 +87,7 @@ export function resolveTalk(input, context) {
   const normalized = normalize(text);
   const role = context.role;
   if (!['doctor','patient','pharma'].includes(role)) throw new Error('Open a workspace to use voice commands.');
+  if(role==='doctor' && /\b(?:new patient|(?:register|add|enrol|enroll|create) (?:a |a new |new )?patient)\b/.test(normalized))return {type:'enroll',text,language:language(context.language)};
   const patients = Array.isArray(context.patients) ? context.patients : [];
   const named = role === 'pharma' ? null : namedPatient(normalized, patients);
   const current = patients.find(p=>p.id===context.patientId)?.id;
@@ -99,6 +101,13 @@ export function resolveTalk(input, context) {
 
   if (role === 'patient' && (unknownTarget(normalized,target) || !named && /[’']s\s+(?:weekly |care )?(?:plan|record|report|briefing)/i.test(text))) {
     throw new Error('Your workspace contains your own care record. Try “Open my report”.');
+  }
+  if(role==='pharma' && /\b(?:stock|inventory|reorder|supplies)\b|भंडार|স্টক/.test(normalized))return result(/low stock|below|reorder/.test(normalized)?'lowStock':'inventory');
+  if(role==='doctor' && !named && !has('patientRef') && /[’']s\s+(?:lab|blood|glucose|measurement|medicine)/i.test(text))throw new Error('I couldn’t match that patient. Use a full name from your patient list.');
+  if(role!=='pharma' && /\b(?:labs?|laboratory|measurements?|blood sugar|glucose|hba1c|medicine list|medication list|medications|medicines)\b/.test(normalized) && !has('mutation') && !has('plan') && !has('followups')){
+    const id=named||current||(role==='patient'?patients[0]?.id:null);
+    if(!id&&role==='doctor')throw new Error('Which patient? Include the full patient name when asking for lab results.');
+    return result('labs',id);
   }
   if (has('account')) return result('account');
   if (has('help')) return result('help');
@@ -139,7 +148,7 @@ export function resolveTalk(input, context) {
 
 const examples = {
   doctor: {
-    en:['Show my patients','Open weekly report','Show follow-ups'],
+    en:['New patient','Show my patients','Open weekly report'],
     hi:['मेरे मरीजों को दिखाएं','साप्ताहिक रिपोर्ट खोलें','फॉलो अप दिखाएं'],
     bn:['রোগীদের দেখান','সাপ্তাহিক রিপোর্ট খুলুন','ফলো আপ দেখান']
   },
@@ -149,7 +158,7 @@ const examples = {
     bn:['আমার চেক ইন শুরু করুন','আমার ফলো আপ দেখান','আমার সম্মতি দেখান']
   },
   pharma: {
-    en:['Show assigned cases','Read my briefing','Open my account'],
+    en:['Show assigned cases','Show low stock','Read my briefing'],
     hi:['मेरे केस दिखाएं','रिपोर्ट सुनाओ','मेरा खाता खोलें'],
     bn:['আমার কেস দেখান','রিপোর্ট পড়ে শোনান','আমার অ্যাকাউন্ট খুলুন']
   }

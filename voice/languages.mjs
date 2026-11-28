@@ -13,6 +13,7 @@ export const languageName = lang => languages[languageCode(lang)].name;
 export const locale = lang => languages[languageCode(lang)].tag;
 
 const prompts = {
+  glucose: ['What was your blood glucose reading today, including the unit shown on your meter?', 'आज आपके मीटर पर ब्लड शुगर की रीडिंग और उसकी इकाई क्या थी?', 'আজ আপনার মিটারে রক্তে শর্করার মাত্রা কত ছিল? মিটারে দেখানো এককটিও বলুন।'],
   pain: ['How has your pain been since your last check-in?', 'पिछली बातचीत के बाद से आपका दर्द कैसा रहा है?', 'গতবার কথা বলার পর থেকে আপনার ব্যথা কেমন ছিল?'],
   sleep: ['How have you been sleeping?', 'आपकी नींद कैसी रही है?', 'আপনার ঘুম কেমন হচ্ছে?'],
   appetite: ['How has your appetite been?', 'आपकी भूख कैसी रही है?', 'আপনার খিদে কেমন হচ্ছে?'],
