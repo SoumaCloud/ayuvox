@@ -130,16 +130,12 @@ function talk(){
 async function phonePreferences(){
  if(s.session.role!=='patient'||!s.session.telephoneEligible)throw new Error('Telephone check-ins are unavailable for this account.');
  const p=await request('calls/preferences');
- const plan=s.data.protocols.find(x=>x.status==='active'&&x.patientId===s.data.patients[0]?.id);
- const usable=Boolean(p.available&&plan?.language==='en'&&s.data.patients[0]?.consent.monitoring);
- modal('Telephone preferences',`<p class="context">Scheduled test calls use the approved English questions. The keypad is used to consent and confirm each dictated answer.</p>
- ${kv('Verified test number',p.maskedNumber||'Unavailable')}${kv('Preference',p.enabled?'Opted in':'Off')}${kv('Eligible for calls',usable?'Available':'Unavailable')}
- ${!usable?'<p class="aside-note">Calls require an eligible verified test account, monitoring consent, and an active English care plan.</p>':''}
- ${p.enabled?btn('Turn off calls','savePhone','off','linebtn'):usable?btn('Opt in to scheduled test calls','savePhone','on','button'):''}`);
+ modal('Telephone preferences',kv('Verified test number',p.maskedNumber||'Unavailable')+kv('Preference',p.enabled?'Previously opted in':'Off')+
+     (p.enabled?btn('Turn off previous test calls','savePhone','off','linebtn'):'<p>Current check-ins use Wispr Flow in the app.</p>'));
 }
 const handlers={
  ...care.handlers, talk,phonePrefs:phonePreferences,
- async savePhone(v){await request('calls/preferences',{enabled:v==='on'});await phonePreferences();toast('Telephone preference updated.')},
+ async savePhone(){await request('calls/preferences',{enabled:false});await phonePreferences();toast('Telephone preference updated.')},
 
  viewLabs(id){if(!getPatient(id))return;s.patientId=id;go(s.session.role==='patient'?'My measurements':'Patient measurements')},
  enroll:()=>intakeModal(),guidedIntake:()=>{close();startGuidedIntake('',dashboardLanguage());},intakeExample:()=>intakeModal(intakeExample),editProfile:id=>editProfile(getPatient(id)),newLab:labModal,correctLab:correction,newReading:id=>readingForm(getPatient(id)),
