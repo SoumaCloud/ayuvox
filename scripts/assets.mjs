@@ -9,6 +9,6 @@ export async function assets(){
     const file=new URL('app/'+name,base);
     out['/'+name]=[types[ext],await readFile(file,ext==='.png'?'base64':'utf8')];
   }
-  for(const name of ['browser','languages','realtime','capture'])out['/voice/'+name+'.mjs']=['text/javascript; charset=utf-8',await readFile(new URL('voice/'+name+'.mjs',base),'utf8')];
+  for(const name of ['browser','languages','realtime','capture','output'])out['/voice/'+name+'.mjs']=['text/javascript; charset=utf-8',await readFile(new URL('voice/'+name+'.mjs',base),'utf8')];
   return out;
 }

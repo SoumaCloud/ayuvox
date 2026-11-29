@@ -19,11 +19,13 @@ The workspace brings inventory, consented medication enquiries and clinician dis
 3. Open the patient demo from Smira's record. Grant monitoring consent. Return as doctor to approve the proposed plan. Back in Smira's dashboard, enter her reading, complete the approved questions and inspect her weekly report. In Supabase mode each person signs in with their own account. A doctor can issue a one-use activation code that links an unassigned authenticated patient to precisely one record.
 4. Switch to the support team to see the synthetic stockroom. Add an item, receive or issue stock, set the reorder level and inspect the movement log. Programme staff have no access to the patient lab chart.
 
-### Phone access and calls
+### Voice input and phone access
 
-The app runs in a phone browser and can be added to the home screen. The private demo requires permission to open the hosted app. On iPhone, open Safari's Share menu and choose **Add to Home Screen**. On Android, open Chrome's menu and choose **Install app** or **Add to Home screen**.
+Tap **Talk with Wispr Flow** to focus the command field. On Mac, hold your configured Flow shortcut, speak and release. On iPhone use the Flow keyboard. On Android use Flow's Bubble. Review the inserted words and tap Continue. Check-ins, guided patient intake and care-team replies use the same Flow insertion path. Manual correction remains available.
 
-Wispr Flow inserts dictation into the focused field. Browser speech handles in-app questions and playback. The optional Twilio adapter can call one verified, opted-in synthetic tester for a scheduled English check-in. It needs a configured Supabase clinic, a voice-enabled number, public signed webhook and scheduler. The demo has no connected phone line. [Telephone setup](docs/CALLS.md)
+Spoken replies use OpenAI when the server-only OPENAI_API_KEY and synthetic demo speech flag are configured. The interface asks permission to send reply text and labels the audio as AI-generated. This private deployment currently needs its OpenAI key configured before audio can play.
+
+The app can be added to the phone home screen through Safari Share or Chrome's menu. Discussion and appointment requests are recorded inside the app. External telephone calls require the separately configured provider.
 
 ## Run on your Mac
 

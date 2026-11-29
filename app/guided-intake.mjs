@@ -1,6 +1,6 @@
-import {inputLabels} from './input-method.mjs';
+import {focusFlow,flowWords} from './input-method.mjs';
 import {locales,languageTag,localAnswer,spokenSkip} from './guided-language.mjs';
-import {speak,listen,finishListening,voiceCapabilities} from '/voice/browser.mjs';
+import {speak} from '/voice/browser.mjs';
 import {intakeModal,parseIntake} from './records.mjs';
 import {appState,h,icon} from './ui.mjs';
 
@@ -49,9 +49,7 @@ function plannedInstruction(a){
 let currentGuide=null;
 export function startGuidedIntake(initialUtterance='',language='en'){
  const lang=languageTag(language),copy=locales[lang];
- const hostedAvailable=Boolean(appState.session.voiceHosted&&voiceCapabilities(lang).hosted);
- let provider=hostedAvailable?'hosted':'browser',hostedConsent=false;
- const service=inputLabels(lang);
+ const flow=flowWords(lang);
  const answer=(field,value)=>lang==='en'?answerFor(field,value):localAnswer(field,value,lang);
  const promptText=i=>copy.prompts?.[i]||steps[i].prompt;
  if(appState.session?.role!=='doctor')throw new Error('Open a doctor workspace to add a patient.');
@@ -63,26 +61,28 @@ export function startGuidedIntake(initialUtterance='',language='en'){
  node.lang=lang;node.className='guided-sheet';node.setAttribute('aria-labelledby','guidedTitle');
  node.innerHTML=`<div id="guidedIntake" class="guided-body">
  <div class="row spread"><span class="guided-emblem">${icon('wave',21)}</span><button type="button" data-guided="cancel" class="closebtn" aria-label="Close guided intake">${icon('close',16)}</button></div>
- <h2 id="guidedTitle">Add a patient by voice</h2><p class="context">Use fictional details. Your browser’s speech service listens after each spoken question.</p>
- ${hostedAvailable?`<div id="guidedService"><p class="context">${h(service.guided)}</p><div class="row"><button type="button" class="linebtn" data-guided="allowHosted">${h(service.allow)}</button><button type="button" class="textbtn" data-guided="native">${h(service.native)}</button></div></div>`:''}
+ <h2 id="guidedTitle">Add a patient by voice</h2><p class="context">Use fictional details.</p>
  <div class="guided-progress" id="guidedProgress"></div><h3 id="guidedQuestion"></h3>
  <label class="fieldlabel">Your answer<input id="guidedAnswer" class="field" type="text" maxlength="1200" autocomplete="off"></label>
  <p id="guidedStatus" aria-live="polite" role="status"></p><div class="row guided-tools">
- <button class="linebtn" data-guided="listen">Listen for answer</button><button class="linebtn" data-guided="finish">Finish recording</button>
+ <button class="linebtn" data-guided="focus">Wispr Flow</button>
  <button class="linebtn" data-guided="pause">Pause voice</button><button class="textbtn" data-guided="repeat">Repeat question</button></div>
  <div class="dialog-actions"><button class="textbtn" data-guided="back">Back</button><button class="textbtn" data-guided="skip">Skip</button><button class="button" data-guided="next">Continue</button></div>
  <hr class="rule"><button data-guided="manual" class="textbtn">Continue in the form</button></div>`;
  node.querySelector('#guidedTitle').textContent=copy.title;
- node.querySelector('.context').textContent=hostedAvailable?service.method+' · '+service.hosted:copy.intro;
+ node.querySelector('.context').textContent=flow.hint;
  node.querySelector('.fieldlabel').firstChild.textContent=copy.answer;
- const controls=['listen','finish','pause','repeat','back','skip','next','manual','cancel'];
- controls.forEach((name,i)=>{const b=node.querySelector('[data-guided="'+name+'"]');if(name==='cancel')b.setAttribute('aria-label',copy.buttons[i]);else b.textContent=copy.buttons[i]});
+ for(const [i,name] of ['pause','repeat','back','skip','next','manual','cancel'].entries()){
+   const b=node.querySelector('[data-guided="'+name+'"]');
+   if(name==='cancel')b.setAttribute('aria-label',copy.buttons[i+2]);else b.textContent=copy.buttons[i+2];
+ }
+ node.querySelector('[data-guided="focus"]').textContent=flow.focus;
  document.body.append(node);node.showModal();
  const el=id=>node.querySelector('#'+id);
  const button=act=>node.querySelector('[data-guided="'+act+'"]');
  let index=steps.findIndex(x=>!Object.hasOwn(answers,x.field));if(index<0)index=0;
  let epoch=0,controller=null,closed=false,phase='idle';
- function buttons(){button('finish').hidden=phase!=='listening';button('pause').hidden=!['listening','speaking','connecting'].includes(phase);button('listen').hidden=phase==='listening';button('listen').disabled=provider==='hosted'?!hostedConsent:!voiceCapabilities(lang).recognition;button('back').disabled=index===0}
+ function buttons(){button('pause').hidden=phase!=='speaking';button('back').disabled=index===0;}
  function status(text,newPhase){phase=newPhase;el('guidedStatus').textContent=text;buttons()}
  function halt(){epoch++;controller?.abort();controller=null;phase='idle';}
  function cleanup(){if(closed)return;closed=true;halt();if(currentGuide===cancel)currentGuide=null;window.removeEventListener('pagehide',cancel);document.removeEventListener('visibilitychange',visibility);node.remove()}
@@ -101,43 +101,29 @@ export function startGuidedIntake(initialUtterance='',language='en'){
   if((skip&&field==='questions')||index===steps.length-1){review();return}
   index++;draw();void prompt();
  }
- async function record(){
-  halt();const op=epoch;controller=new AbortController();
-  if(provider==='hosted'&&!hostedConsent){status(service.guided,'paused');return}
-  if(provider==='browser'&&!voiceCapabilities(lang).recognition){status(copy.unavailable,'paused');return}
-  status(copy.connecting,'connecting');
-  try{
-   const answer=await listen(lang,{provider,consent:hostedConsent,onProcessing:()=>{if(epoch===op&&!closed)status(service.processing,'connecting')},signal:controller.signal,onReady:()=>{if(epoch===op&&!closed)status(copy.listening,'listening')},onInterim:t=>{if(epoch===op&&!closed)el('guidedStatus').textContent=t||copy.listening}});
-   if(closed||epoch!==op)return;
-   el('guidedAnswer').value=answer;const skip=spokenSkip(answer);
-   complete(answer,skip);
-  }catch(e){if(!closed&&epoch===op)status(e.name==='AbortError'?copy.paused:e.message,'paused')}
- }
  async function prompt(){
   halt();const op=epoch;controller=new AbortController();
   status(copy.speaking,'speaking');
   try{
    await speak(promptText(index),lang,{signal:controller.signal});
-   if(!closed&&epoch===op)await record();
-  }catch(e){if(!closed&&epoch===op)status(e.name==='AbortError'?copy.paused:copy.read,'paused')}
+   if(!closed&&epoch===op){status(flow.verify,'ready');focusFlow(el('guidedAnswer'));}
+  }catch(e){if(!closed&&epoch===op){status(e.name==='AbortError'?copy.paused:e.message,'paused');focusFlow(el('guidedAnswer'))}}
  }
  function draw(){
   const step=steps[index];el('guidedProgress').textContent=copy.question+' '+(index+1)+' / '+steps.length;
   el('guidedQuestion').textContent=promptText(index);el('guidedQuestion').dataset.field=step.field;
-  el('guidedAnswer').value=raw[step.field]||answers[step.field]||'';button('next').textContent=index===steps.length-1?copy.review:copy.buttons[6];buttons();
+  el('guidedAnswer').value=raw[step.field]||answers[step.field]||'';button('next').textContent=index===steps.length-1?copy.review:copy.buttons[6];buttons();focusFlow(el('guidedAnswer'));
  }
  node.addEventListener('click',ev=>{
   const action=ev.target.closest('[data-guided]')?.dataset.guided;
-  if(action==='allowHosted'){halt();provider='hosted';hostedConsent=true;button('allowHosted').hidden=true;node.querySelector('.context').textContent=service.method+' · '+service.hosted;void prompt()}
-  if(action==='native'){halt();provider='browser';hostedConsent=false;button('allowHosted').hidden=false;node.querySelector('.context').textContent=copy.intro;void prompt()}
   if(action==='cancel')cancel();if(action==='manual')review(true);
-  if(action==='skip')complete('',true);if(action==='next')complete(el('guidedAnswer').value);
-  if(action==='repeat')void prompt();if(action==='listen')void record();if(action==='finish')finishListening();
+  if(action==='skip')complete('',true);if(action==='next')complete(el('guidedAnswer').value,spokenSkip(el('guidedAnswer').value));
+  if(action==='repeat')void prompt();if(action==='focus'){halt();focusFlow(el('guidedAnswer'));status(flow.hint,'ready')}
   if(action==='pause'){halt();status(copy.paused,'paused')}
   if(action==='back'&&index>0){halt();index--;draw();void prompt()}
  });
- el('guidedAnswer').addEventListener('input',()=>{if(['speaking','listening','connecting'].includes(phase)){halt();status(copy.typed,'paused')}});
- el('guidedAnswer').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();complete(el('guidedAnswer').value)}});
+ el('guidedAnswer').addEventListener('input',()=>{if(phase==='speaking')halt();status(flow.verify,'ready')});
+ el('guidedAnswer').addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.isComposing){ev.preventDefault();complete(el('guidedAnswer').value,spokenSkip(el('guidedAnswer').value))}});
  node.addEventListener('cancel',ev=>{ev.preventDefault();cancel()});node.addEventListener('close',cleanup);
  window.addEventListener('pagehide',cancel);document.addEventListener('visibilitychange',visibility);
  currentGuide=cancel;draw();void prompt();

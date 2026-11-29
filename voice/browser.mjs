@@ -1,10 +1,17 @@
 // Only explicit UI actions start playback or capture.
+import {playHostedText,canPlayHosted,speechSetupMessage} from './output.mjs';
 import {languageCode, languageName, locale} from './languages.mjs';
 import {realtimeTurn} from './realtime.mjs';
 import {captureTurn,supportsHostedCapture} from './capture.mjs';
 export {languageName, questionFor} from './languages.mjs';
 
 let active;
+let outputConfig=null;
+export function configureVoiceOutput({enabled=false,scope}={}){
+ const next={enabled:enabled===true,scope:typeof scope==='string'?scope:''};
+ if(next.enabled!==outputConfig?.enabled||next.scope!==outputConfig?.scope)stopVoice();
+ outputConfig=next;
+}
 const speechAPI = () => globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
 
 function matchingVoice(lang) {
@@ -20,8 +27,8 @@ export function voiceCapabilities(lang = 'en') {
     hosted: supportsHostedCapture(),
     recognition: globalThis.isSecureContext !== false && !!speechAPI(),
     realtime: !!(globalThis.isSecureContext && globalThis.RTCPeerConnection && globalThis.navigator?.mediaDevices?.getUserMedia),
-    synthesis: !!(globalThis.speechSynthesis && globalThis.SpeechSynthesisUtterance),
-    voiceReady: !!matchingVoice(lang)
+    synthesis: outputConfig?outputConfig.enabled&&!!outputConfig.scope&&canPlayHosted():!!(globalThis.speechSynthesis && globalThis.SpeechSynthesisUtterance),
+    voiceReady: outputConfig?outputConfig.enabled&&!!outputConfig.scope&&canPlayHosted():!!matchingVoice(lang)
   };
 }
 
@@ -65,6 +72,11 @@ function runUntilEvent(signal, waitMs, setup) {
 
 export function speak(text, lang = 'en', {signal} = {}) {
   return voiceOperation(signal, async op => {
+    if(outputConfig){
+      const language=languageCode(lang);
+      if(!outputConfig.enabled)throw new Error(speechSetupMessage(language));
+      return playHostedText(text,language,outputConfig.scope,op.signal);
+    }
     const synth = globalThis.speechSynthesis;
     if (!voiceCapabilities(lang).synthesis) throw new Error('Spoken playback is unavailable on this device. The transcript is shown.');
     const content = String(text || '').trim();

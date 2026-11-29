@@ -1,8 +1,8 @@
-import {inputLabels,inputOptions} from './input-method.mjs';
+import {focusFlow,flowWords} from './input-method.mjs';
 import {clinicalRecord,labs} from './records.mjs';
 import {persistDraft} from './drafts.mjs';
 import {appState as s,h,icon,btn,box,kv,list,date,lang,tag,heading,activeProtocol,modal,empty,fail} from './ui.mjs';
-import {questionFor,speak,listen,stopVoice,finishListening,voiceCapabilities} from '/voice/browser.mjs';
+import {questionFor,speak,stopVoice} from '/voice/browser.mjs';
 import {historyRows} from './doctor.mjs';
 const words={
  en:{start:'Begin check-in',hello:'Your care',about:'Daily voice check-in',desc:'Speak with the Ayuvox AI assistant about the questions your clinician approved.',privacy:'Use only fictional answers in this demo.',voice:'Speak answer',finish:'Finish recording',play:'Hear question',next:'Save and continue',done:'Review answers',save:'Submit check-in',edit:'Review your answer or type here',consent:'I agree to process my speech for this check-in.',record:'Listening…',review:'Review your answers',q:'Question',cons:'Consent required to start.',history:'Check-in history',intro:'Before you begin',check:'Start conversation',synthetic:'Synthetic patient',skip:'Skip this question'},
@@ -32,22 +32,34 @@ export function patientHome(){
   box(labels.history,historyRows(history.slice(0,3))+(history.length>3?`<details class="older-history"><summary>${labels.more}</summary>${historyRows(history.slice(3))}</details>`:''));
 }
 export function consentPage(){const p=s.data.patients[0];if(!p)return empty('Patient account unavailable.');return heading('Consent settings','Control how this synthetic patient participates.')+box('Your permissions',`<form id="consentform"><p><label class="checklabel"><input type="checkbox" id="monitoring" ${p.consent.monitoring?'checked':''}> Allow clinician-approved monitoring</label></p><p><label class="checklabel"><input type="checkbox" id="sharing" ${p.consent.sharing?'checked':''}> Allow my doctor to share selected case evidence with the support programme</label></p><p class="context">Withdrawing monitoring pauses your active agent. Withdrawing sharing returns open programme cases to the clinician.</p><button class="button">Save consent</button></form>`)+box('Contact options',`<p>Check in by voice in this browser.</p>${s.session.telephoneEligible?btn('Telephone preferences','phonePrefs','','linebtn','phone'):empty('Telephone check-ins are unavailable for this account.')}`)}
-export function startIntro(preferBrowser=false){
- const options=inputOptions(s.session,chosen),labels=inputLabels(chosen);
- const selected=preferBrowser?'browser':options[0];
- modal(w().intro,`<p lang="${chosen}">${w().desc} ${w().privacy}</p>
- <label class="fieldlabel">${h(labels.method)}<select id="checkinProvider" class="field">${options.map(x=>`<option value="${x}" ${x===selected?'selected':''}>${h(labels[x])}</option>`).join('')}</select></label>
- <p class="context">${h(labels.notice)}</p><label class="checklabel"><input id="voiceConsent" type="checkbox"> ${h(w().consent)}</label>
- <div class="dialog-actions">${btn(w().check,'startsession','','button','mic')}</div>`);
- document.getElementById('checkinProvider').addEventListener('change',()=>{document.getElementById('voiceConsent').checked=false});
+export function startIntro(){
+ const flow=flowWords(chosen);
+ modal(w().intro,`<p lang="${chosen}">${w().desc} ${w().privacy}</p><p>${h(flow.hint)}</p>
+ <label class="checklabel"><input id="voiceConsent" type="checkbox"> ${h(flow.consent)}</label>
+ <div class="dialog-actions">${btn(w().check,'startsession','','button','arrow')}</div>`);
 }
 function questionLabel(q){return questionFor(q.topic,chosen)||q.text}
-export function newCheckin(){if(!document.querySelector('#voiceConsent')?.checked)throw new Error(w().cons);const p=s.data.patients[0],plan=activeProtocol(p.id);if(!plan)throw new Error('No active plan.');if(!s.checkin)s.checkin={position:0,plan,answers:{},language:chosen,patientId:p.id,listening:false,review:false};s.checkin.provider=document.getElementById('checkinProvider')?.value||'browser';s.checkin.captureConsent=true;s.checkin.restored=false;renderQuestion();void playQuestion().catch(e=>{if(e.name!=='AbortError')fail(e.message)})}
-export function renderQuestion(){const c=s.checkin;if(!c)return;persistDraft(s.session,c);const q=c.plan.questions[c.position];if(c.review){modal(w().review,`<div lang="${chosen}">${c.plan.questions.map((q,i)=>`<div class="entry"><span class="tiny">${h(questionLabel(q))}</span><p>${h(c.answers[i]||'—')}</p>${btn(w().edit,'editAnswer',i,'textbtn')}</div>`).join('')}<div class="dialog-actions">${btn(w().save,'submitVisit','','button','check')}</div></div>`);return}const cap=voiceCapabilities(chosen),enabled=c.provider==='hosted'?cap.hosted:c.provider==='realtime'?cap.realtime:cap.recognition;modal(w().about,`<div lang="${chosen}"><div class="kicker">${h(w().q)} ${c.position+1} / ${c.plan.questions.length}</div><h3>${h(questionLabel(q))}</h3><div class="row">${btn(w().play,'playQ','','linebtn','headphones')}${btn(w().voice,'listen','','button','mic').replace('type="button"',enabled?'type="button"':'disabled type="button"')}</div><p class="tiny">${h(inputLabels(chosen)[c.provider||'browser'])} · <button id="changeProvider" class="textbtn">${h(inputLabels(chosen).change)}</button></p><p id="voiceStatus" class="tiny" role="status">${enabled?'':'Speech input unavailable. Type below.'}</p><label class="fieldlabel">${w().edit}<textarea id="answer" maxlength="1600" class="field">${h(c.answers[c.position]||'')}</textarea></label><div class="dialog-actions">${btn(w().skip,'skipQuestion','','textbtn')}${btn(c.position===c.plan.questions.length-1?w().done:w().next,'nextQuestion','','button','arrow')}</div></div>`);document.getElementById('changeProvider')?.addEventListener('click',()=>{stopVoice();startIntro(true)})}
+export function newCheckin(){
+ if(!document.querySelector('#voiceConsent')?.checked)throw new Error(w().cons);
+ const p=s.data.patients[0],plan=activeProtocol(p.id);if(!plan)throw new Error('No active plan.');
+ if(!s.checkin)s.checkin={position:0,plan,answers:{},language:chosen,patientId:p.id,review:false};
+ s.checkin.restored=false;renderQuestion();
+ void playQuestion().catch(e=>{if(e.name!=='AbortError')fail(e.message)});
+}
+export function renderQuestion(){
+ const c=s.checkin;if(!c)return;persistDraft(s.session,c);
+ if(c.review){
+   modal(w().review,`<div lang="${chosen}">${c.plan.questions.map((q,i)=>`<div class="entry"><span class="tiny">${h(questionLabel(q))}</span><p>${h(c.answers[i]||'—')}</p>${btn(w().edit,'editAnswer',i,'textbtn')}</div>`).join('')}<div class="dialog-actions">${btn(w().save,'submitVisit','','button','check')}</div></div>`);
+   return;
+ }
+ const q=c.plan.questions[c.position],flow=flowWords(chosen);
+ modal(w().about,`<div lang="${chosen}"><div class="kicker">${h(w().q)} ${c.position+1} / ${c.plan.questions.length}</div><h3>${h(questionLabel(q))}</h3>
+ <div class="row">${btn(w().play,'playQ','','linebtn','headphones')}${btn(flow.focus,'focusAnswer','','linebtn','mic')}</div>
+ <label class="fieldlabel">${h(flow.answer)}<textarea id="answer" aria-describedby="answerHelp" maxlength="1600" class="field">${h(c.answers[c.position]||'')}</textarea></label>
+ <p id="answerHelp" class="tiny">${h(flow.hint)}</p><div class="dialog-actions">${btn(w().skip,'skipQuestion','','textbtn')}${btn(c.position===c.plan.questions.length-1?w().done:w().next,'nextQuestion','','button','arrow')}</div></div>`);
+ focusFlow(document.querySelector('#answer'));
+}
+export function focusAnswer(){stopVoice();focusFlow(document.querySelector('#answer'));}
 export function playQuestion(){const c=s.checkin;return c&&!c.review?speak(questionLabel(c.plan.questions[c.position]),chosen):Promise.resolve()}
-export async function hearAnswer(){const c=s.checkin;if(!c||c.listening)return;const i=c.position,el=document.querySelector('#answer'),status=document.querySelector('#voiceStatus'),button=document.querySelector('[data-act="listen"]');c.listening=true;
- const current=()=>s.checkin===c&&c.position===i&&el.isConnected;
- try{status.textContent='Connecting…';button.disabled=true;const result=await listen(chosen,{provider:c.provider||'browser',consent:c.captureConsent===true,onProcessing(){if(current()){status.textContent=inputLabels(chosen).processing;button.disabled=true}},onReady(){if(current()){status.textContent=w().record;button.disabled=false;button.dataset.act='finish';button.textContent=w().finish}},onInterim(str){if(current())status.textContent=str}});if(current()){el.value=result;c.answers[i]=result;persistDraft(s.session,c);status.textContent=w().edit}}finally{c.listening=false;if(current()){button.disabled=false;button.dataset.act='listen';button.innerHTML=icon('mic',16)+w().voice}}}
 export function nextQuestion(skip=false){const c=s.checkin;if(!c)return;const answer=document.querySelector('#answer').value.trim();if(!skip&&!answer)throw new Error(w().edit);if(skip)delete c.answers[c.position];else c.answers[c.position]=answer;stopVoice();if(c.position+1===c.plan.questions.length)c.review=true;else c.position++;renderQuestion();if(!c.review)void playQuestion().catch(e=>{if(e.name!=='AbortError')fail(e.message)})}
 export function visitAction(){const c=s.checkin;const turns=c.plan.questions.flatMap((q,i)=>c.answers[i]?[{question:q.text,answer:c.answers[i]}]:[]);if(!turns.length)throw new Error('Answer at least one question before submitting.');return {type:'conversation',patientId:c.patientId,protocolId:c.plan.id,language:c.language,turns}}
-export {finishListening};
