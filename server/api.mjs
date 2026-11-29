@@ -122,7 +122,7 @@ export async function api(req,env) {
       if(body.consent!==true)throw problem(403,'Allow OpenAI to generate the spoken reply.');
       if(!await demo.voiceQuota('speech:'+session.tenantId+':'+session.userId,20))throw problem(429,'Too many spoken replies. Try again shortly.');
       if(!live&&!await demo.voiceQuota('demo-speech-global',100,3600000))throw problem(429,'The spoken demo has reached its hourly limit.');
-      return renderSpeech(body,env,req.signal);
+      return await renderSpeech(body,env,req.signal);
     }
     if(transcribing){
       if(!post)throw problem(405,'POST a recording to transcribe.');
