@@ -25,3 +25,9 @@ The principal architect owns integration, request handling and hosting. The fron
 ## Hosting
 
 The hosting manifest binds a D1 database as DB and the SQL migration initializes the demo tables. Build output is a self-contained Worker ES module. Deploy with the matching source commit, database migration and manifest. The initial hosted app runs a private synthetic demo until Supabase credentials are configured on the server. Keep real clinical data out of both environments. No externally audited compliance or clinical validation is claimed.
+
+### Medicine enquiries and discussion requests
+
+A patient's stock enquiry is limited to a medicine on their saved list and requires consent to share with the programme. A matching inventory item supplies a timestamped quantity and unit. A clinician or programme member can request a discussion about an assigned, consented case. A patient can also ask their clinician for a discussion privately. Each answer records the role, time and message. The request history appears only in the authorized workspace. These in-app messages do not establish a telephone connection or reserve stock.
+
+Demo clinics add Sunita Devi as a separate Hindi-speaking synthetic patient. The sample invitation from Dr Ramesh is labelled synthetic and linked to Sunita's assigned case. Existing demo patient identities remain intact.

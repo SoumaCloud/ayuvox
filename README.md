@@ -1,12 +1,16 @@
 # Ayuvox care workspace
 
-A runnable voice-led care coordination app for clinicians, patients and an authorized pharmaceutical support programme. Open the app directly in the clinician workspace and switch demo roles from the account menu. Each new browser session without a demo cookie starts its own synthetic clinic. The same browser can move one case across all three roles. The dashboard, reports and history all come from those records.
+A runnable voice-led care coordination app for clinicians, patients and the authorized Medicine Access & Care team. Open the app directly in the clinician workspace and switch demo roles from the account menu. Each new browser session without a demo cookie starts its own synthetic clinic. The same browser can move one case across all three roles. The dashboard, reports and history all come from those records.
 
 ## Every Voice Deserves Care
 
 A doctor can introduce a new patient in one spoken instruction, review the patient details and approve a daily check-in plan. A patient can speak or type their answers, see their own readings and correct a mistake. The clinician's weekly report links back to what the patient actually said. When medication cost becomes a barrier, the care team can share the authorized concern with programme staff and ask the patient to verify the outcome.
 
-[Open the private app](https://ayuvox-care-workspace.jovialbunting2.chatgpt.site) · [Phone installation](docs/MOBILE.md) · [Feature reference](docs/RESEARCH.md) · [Verification evidence](docs/TESTING.md)
+[Rehearse the three-role demo](docs/HACKATHON.md) · [Open the private app](https://ayuvox-care-workspace.jovialbunting2.chatgpt.site) · [Phone installation](docs/MOBILE.md) · [Feature reference](docs/RESEARCH.md) · [Verification evidence](docs/TESTING.md)
+
+### Medicine Access & Care
+
+The workspace brings inventory, consented medication enquiries and clinician discussions together. A patient or clinician can ask whether a listed medicine is available. A matching stock item returns its quantity and the time it was checked. Staff can acknowledge a discussion request and record their reply. In the synthetic Sunita demo, use Dr Ramesh’s request about Sample medicine D to rehearse both sides of the handoff.
 
 ### Try Smira's patient journey
 

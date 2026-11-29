@@ -176,6 +176,7 @@ export function openTalk(context) {
       <p class="talk-note">Type, or hold your Wispr Flow shortcut while speaking into this field.</p>
       <button type="button" class="talk-submit" data-talk="continue">Continue ${icon('arrow',16)}</button>
     </section>
+    <div id="talk-provider" hidden><label><input id="talk-hosted-consent" type="checkbox"> Send my synthetic command recordings to OpenAI for transcription in this workspace tab.</label><button type="button" data-talk="use-provider" class="talk-text-link">Use OpenAI microphone</button></div>
     <div class="talk-audio-tools"><label><input id="talk-feedback" type="checkbox"><span id="talk-feedback-label"></span></label><button type="button" class="talk-text-link" data-talk="help-audio"></button></div>
     <p id="talk-method" class="talk-note">Use synthetic details. Your browser may send audio to its speech service.</p>
   </div>`;
@@ -185,13 +186,20 @@ export function openTalk(context) {
   const mic = el('[data-talk=mic]'), proceed = el('[data-talk=continue]'), manual = el('#talk-manual');
   const scope = context.scope || 'default';
   let lang = preferredTalkLanguage(context.language,scope), mode = 'browser', capture, helpPlayback, phase='idle', closed=false;
+  const hostedConsent=el('#talk-hosted-consent'), providerKey='ayuvox-talk-hosted:'+scope;
+  const canHost=()=>Boolean(context.voiceHosted && voiceCapabilities(lang).hosted);
+  try{hostedConsent.checked=canHost()&&sessionStorage.getItem(providerKey)==='on';}catch{}
+  let provider=hostedConsent.checked?'hosted':'browser';
   const feedback = el('#talk-feedback');
   feedback.checked = spokenFeedbackEnabled(scope);
   const say = (en,hi,bn) => ({en,hi,bn})[lang];
   const setStatus = message => {status.textContent = message;};
   select.value = lang;
   function updateControls() {
-    const supported = voiceCapabilities(lang).recognition;
+    const supported = provider==='hosted'?canHost() && hostedConsent.checked:voiceCapabilities(lang).recognition;
+    el('#talk-provider').hidden=!canHost();
+    el('[data-talk=use-provider]').textContent=provider==='hosted'?'Use browser microphone':'Use OpenAI microphone';
+    el('[data-talk=use-provider]').disabled=provider==='hosted'?!voiceCapabilities(lang).recognition:!hostedConsent.checked;
     const typing = mode === 'wispr';
     const busy = phase==='starting'||phase==='listening'||phase==='finishing';
     mic.disabled = !supported || phase==='finishing';
@@ -245,7 +253,7 @@ export function openTalk(context) {
   async function submit() {
     if (closed || !input.value.trim()) return;
     let intent;
-    try { intent=resolveTalk(input.value,{...context,language:lang}); }
+    try { const current={...context,language:lang};intent=context.roleIntent?.(input.value,current) || resolveTalk(input.value,current); }
     catch (error) { setStatus(error.message); if (mode==='wispr') input.focus(); else mic.focus(); return; }
     close();
     try { await context.onIntent(intent); }
@@ -257,7 +265,7 @@ export function openTalk(context) {
   async function record() {
     if (closed || capture || mode !== 'browser') return;
     helpPlayback?.abort(); helpPlayback=undefined;
-    if (!voiceCapabilities(lang).recognition) {
+    if (provider==='browser' && !voiceCapabilities(lang).recognition) {
       setStatus(say('Browser dictation is unavailable here. Use Wispr Flow or type your command.','यहाँ ब्राउज़र आपकी आवाज़ नहीं ले सकता। Wispr Flow इस्तेमाल करें या अपना निर्देश लिखें।','এখানে ব্রাউজার কথা শুনতে পারছে না। Wispr Flow ব্যবহার করুন বা আপনার নির্দেশ লিখুন।'));
       showManual(); return;
     }
@@ -266,7 +274,8 @@ export function openTalk(context) {
     phase='starting'; setStatus(say('Opening microphone…','माइक्रोफ़ोन खुल रहा है…','মাইক্রোফোন চালু হচ্ছে…')); updateControls();
     const startingText=input.value.trim();
     try {
-      const text = await listen(lang,{signal:controller.signal,
+      const text = await listen(lang,{provider,consent:provider==='hosted' && hostedConsent.checked,signal:controller.signal,
+        onProcessing:()=>{if(capture===controller){phase='finishing';setStatus(say('Transcribing your command…','आपकी बात लिखी जा रही है…','আপনার নির্দেশ লিখিত রূপে নেওয়া হচ্ছে…'));updateControls();}},
         onReady:()=>{ if (capture===controller) {phase='listening';setStatus(say('Listening… Tap to finish.','सुन रहा हूँ… पूरा होने पर टैप करें।','শুনছি… শেষ হলে ট্যাপ করুন।'));updateControls();} },
         onInterim:partial=>{if(capture===controller) interim.textContent=partial;}
       });
@@ -310,6 +319,12 @@ export function openTalk(context) {
         break;
       }
       case 'continue': cancelCapture(); updateControls(); void submit(); break;
+      case 'use-provider':
+        cancelCapture();
+        provider=provider==='hosted'?'browser':'hosted';
+        if (provider==='browser')hostedConsent.checked=false;
+        try{sessionStorage.setItem(providerKey,hostedConsent.checked?'on':'off');}catch{}
+        mode='browser'; updateControls();void record();break;
       case 'browser':
         cancelCapture();mode='browser';updateControls();void record();break;
       case 'wispr':
@@ -329,6 +344,12 @@ export function openTalk(context) {
     if (ev.key==='Enter' && !ev.shiftKey && !ev.isComposing) {
       ev.preventDefault();cancelCapture();updateControls();void submit();
     }
+  });
+  hostedConsent.addEventListener('change',()=>{
+    cancelCapture();provider=hostedConsent.checked?'hosted':'browser';mode='browser';
+    try{sessionStorage.setItem(providerKey,hostedConsent.checked?'on':'off');}catch{}
+    updateControls();
+    setStatus(hostedConsent.checked?'Tap the microphone to record, then tap again to transcribe with OpenAI.':'Ready for browser dictation.');
   });
   feedback.addEventListener('change',()=>{
     setSpokenFeedback(feedback.checked,scope);

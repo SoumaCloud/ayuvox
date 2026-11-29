@@ -22,7 +22,7 @@ export function overview(){
   return `<header class="welcome"><time>${h(today)}</time><h1>Hello, Doctor</h1>
     <p>${open.length===0?'All patient follow-ups are complete.':`${open.length} patient follow-up${open.length===1?' needs':'s need'} your attention.`}</p></header>
     <div class="today-grid"><section class="brief-card">${waveform()}
-    <span class="audio-symbol">${icon('headphones',21)}</span>
+    <span class="audio-symbol">${icon('headphones',17)} Spoken report</span>
     <h2>Your weekly briefing</h2><p>${visits} check-in${visits===1?'':'s'} across ${total} patient${total===1?'':'s'} this week.</p>
     ${btn('Open briefing','briefing','','brief-open','play')}</section>
     <section class="follow-card"><header><h2>Follow-ups</h2>${btn('View all','nav','Concerns','quiet-link')}</header>

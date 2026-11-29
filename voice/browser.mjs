@@ -1,6 +1,7 @@
 // Only explicit UI actions start playback or capture.
 import {languageCode, languageName, locale} from './languages.mjs';
 import {realtimeTurn} from './realtime.mjs';
+import {captureTurn,supportsHostedCapture} from './capture.mjs';
 export {languageName, questionFor} from './languages.mjs';
 
 let active;
@@ -16,6 +17,7 @@ function matchingVoice(lang) {
 
 export function voiceCapabilities(lang = 'en') {
   return {
+    hosted: supportsHostedCapture(),
     recognition: globalThis.isSecureContext !== false && !!speechAPI(),
     realtime: !!(globalThis.isSecureContext && globalThis.RTCPeerConnection && globalThis.navigator?.mediaDevices?.getUserMedia),
     synthesis: !!(globalThis.speechSynthesis && globalThis.SpeechSynthesisUtterance),
@@ -103,9 +105,10 @@ const recognitionErrors = {
   'language-not-supported': 'Recognition for this language is unavailable. Type your answer or use device dictation.'
 };
 
-export function listen(lang = 'en', {provider = 'browser', onInterim, onReady, signal} = {}) {
+export function listen(lang = 'en', {provider = 'browser', consent=false, onProcessing, onInterim, onReady, signal} = {}) {
   return voiceOperation(signal, op => {
     languageCode(lang);
+    if (provider === 'hosted') return captureTurn(op, languageCode(lang), {consent:consent===true,onReady,onProcessing});
     if (provider === 'realtime') return realtimeTurn(op, languageCode(lang), {onReady, onInterim});
     if (provider !== 'browser') throw new Error('Unrecognized voice provider.');
     if (!voiceCapabilities(lang).recognition) throw new Error('Browser recognition is unavailable. Use device dictation or type your answer.');

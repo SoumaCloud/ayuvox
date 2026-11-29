@@ -1,3 +1,4 @@
+import {scopedRequests,addRequest,replyToRequest,withdrawRequests} from './support-requests.mjs';
 import {enrollPatient,editPatient,reviewedLab,recordReading,correctMeasurement,canCorrect,captureGlucose,updateStock} from './clinical-records.mjs';
 import {compile,compileSchedule} from './protocol.mjs';
 import {concernLabel,reviewReasons} from './observations.mjs';
@@ -84,12 +85,13 @@ export function project(state,session,asOf=Date.now()){
   const conversations=select(state.conversations),observations=select(state.observations);
   const protocols=select(state.protocols).filter(p=>session.role!=='patient'||p.status!=='draft').map(p=>scheduled(p,asOf,conversations));
   const measurements=(state.measurements||[]).filter(m=>patientAccess(state,session,m.patientId)).sort((a,b)=>b.measuredAt.localeCompare(a.measuredAt)||b.recordedAt.localeCompare(a.recordedAt)).map(m=>({...m,canCorrect:canCorrect(m,session),revision:m.revision||1,revisions:m.revisions||[]}));
+  const supportRequests=latest(scopedRequests(state,session,patientAccess,shared));
   const inventory=pharma?(state.inventory||[]):[];
   const reports=patients.map(p=>weekly(p,conversations,observations,concerns,measurements,+new Date(asOf)));
   const open=concerns.filter(c=>c.status!=='resolved');
   const briefing=pharma?{text:open.length+' shared support cases await follow-up.',evidenceIds:[]}:
     {text:'Across '+patients.length+' assigned patients, '+reports.reduce((n,r)=>n+r.completed,0)+' check-ins were recorded in the past seven days. '+open.length+' concerns remain open, including '+open.filter(c=>c.kind==='affordability').length+' medication access concerns.',evidenceIds:[...new Set(reports.flatMap(r=>r.evidenceIds))]};
-  return structuredClone({role:session.role,patients,protocols,conversations,observations,concerns,measurements,inventory,reports,briefing,synthetic:true});
+  return structuredClone({role:session.role,patients,protocols,conversations,observations,concerns,measurements,inventory,supportRequests,reports,briefing,synthetic:true});
 }
 function compileDraft(state,s,a,at) {
   requireRole(s,'doctor');const patient=getPatient(state,s,a.patientId);
@@ -168,6 +170,7 @@ function consent(state,s,a,at){
   }
   p.consent={monitoring:a.monitoring,sharing:a.sharing,updatedAt:at};
   if(!a.monitoring)for(const plan of state.protocols)if(plan.patientId===p.id&&plan.status==='active')plan.status='paused';
+  if(!a.sharing)withdrawRequests(state,p.id,at);
   if(!a.sharing)for(const c of state.concerns)if(c.patientId===p.id&&['assigned','acknowledged','in_review','verification_pending'].includes(c.status)){
     c.status='reported';c.assignee='Clinician';c.history.push({at,status:'reported',note:'Sharing consent withdrawn.',actor:'patient'});
   }
@@ -223,6 +226,10 @@ export function execute(current,session,action){
     case 'lab':
       requireRole(session,'doctor');getPatient(state,session,action.patientId);
       reviewedLab(state,session,action,at);break;
+    case 'stockEnquiry':case 'discussionRequest':
+      addRequest(state,session,action,at,getPatient,shared);break;
+    case 'supportReply':
+      replyToRequest(state,session,action,at,getPatient,shared);break;
     case 'stockItem':case 'stockMove':case 'stockReorder':
       requireRole(session,'pharma');updateStock(state,session,action,at);break;
     case 'compile':compileDraft(state,session,action,at);break;

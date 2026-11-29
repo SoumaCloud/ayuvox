@@ -1,3 +1,4 @@
+import {inputLabels} from './input-method.mjs';
 import {locales,languageTag,localAnswer,spokenSkip} from './guided-language.mjs';
 import {speak,listen,finishListening,voiceCapabilities} from '/voice/browser.mjs';
 import {intakeModal,parseIntake} from './records.mjs';
@@ -48,6 +49,9 @@ function plannedInstruction(a){
 let currentGuide=null;
 export function startGuidedIntake(initialUtterance='',language='en'){
  const lang=languageTag(language),copy=locales[lang];
+ const hostedAvailable=Boolean(appState.session.voiceHosted&&voiceCapabilities(lang).hosted);
+ let provider=hostedAvailable?'hosted':'browser',hostedConsent=false;
+ const service=inputLabels(lang);
  const answer=(field,value)=>lang==='en'?answerFor(field,value):localAnswer(field,value,lang);
  const promptText=i=>copy.prompts?.[i]||steps[i].prompt;
  if(appState.session?.role!=='doctor')throw new Error('Open a doctor workspace to add a patient.');
@@ -60,6 +64,7 @@ export function startGuidedIntake(initialUtterance='',language='en'){
  node.innerHTML=`<div id="guidedIntake" class="guided-body">
  <div class="row spread"><span class="guided-emblem">${icon('wave',21)}</span><button type="button" data-guided="cancel" class="closebtn" aria-label="Close guided intake">${icon('close',16)}</button></div>
  <h2 id="guidedTitle">Add a patient by voice</h2><p class="context">Use fictional details. Your browser’s speech service listens after each spoken question.</p>
+ ${hostedAvailable?`<div id="guidedService"><p class="context">${h(service.guided)}</p><div class="row"><button type="button" class="linebtn" data-guided="allowHosted">${h(service.allow)}</button><button type="button" class="textbtn" data-guided="native">${h(service.native)}</button></div></div>`:''}
  <div class="guided-progress" id="guidedProgress"></div><h3 id="guidedQuestion"></h3>
  <label class="fieldlabel">Your answer<input id="guidedAnswer" class="field" type="text" maxlength="1200" autocomplete="off"></label>
  <p id="guidedStatus" aria-live="polite" role="status"></p><div class="row guided-tools">
@@ -68,7 +73,7 @@ export function startGuidedIntake(initialUtterance='',language='en'){
  <div class="dialog-actions"><button class="textbtn" data-guided="back">Back</button><button class="textbtn" data-guided="skip">Skip</button><button class="button" data-guided="next">Continue</button></div>
  <hr class="rule"><button data-guided="manual" class="textbtn">Continue in the form</button></div>`;
  node.querySelector('#guidedTitle').textContent=copy.title;
- node.querySelector('.context').textContent=copy.intro;
+ node.querySelector('.context').textContent=hostedAvailable?service.method+' · '+service.hosted:copy.intro;
  node.querySelector('.fieldlabel').firstChild.textContent=copy.answer;
  const controls=['listen','finish','pause','repeat','back','skip','next','manual','cancel'];
  controls.forEach((name,i)=>{const b=node.querySelector('[data-guided="'+name+'"]');if(name==='cancel')b.setAttribute('aria-label',copy.buttons[i]);else b.textContent=copy.buttons[i]});
@@ -77,7 +82,7 @@ export function startGuidedIntake(initialUtterance='',language='en'){
  const button=act=>node.querySelector('[data-guided="'+act+'"]');
  let index=steps.findIndex(x=>!Object.hasOwn(answers,x.field));if(index<0)index=0;
  let epoch=0,controller=null,closed=false,phase='idle';
- function buttons(){button('finish').hidden=phase!=='listening';button('pause').hidden=!['listening','speaking','connecting'].includes(phase);button('listen').hidden=phase==='listening';button('listen').disabled=!voiceCapabilities(lang).recognition;button('back').disabled=index===0}
+ function buttons(){button('finish').hidden=phase!=='listening';button('pause').hidden=!['listening','speaking','connecting'].includes(phase);button('listen').hidden=phase==='listening';button('listen').disabled=provider==='hosted'?!hostedConsent:!voiceCapabilities(lang).recognition;button('back').disabled=index===0}
  function status(text,newPhase){phase=newPhase;el('guidedStatus').textContent=text;buttons()}
  function halt(){epoch++;controller?.abort();controller=null;phase='idle';}
  function cleanup(){if(closed)return;closed=true;halt();if(currentGuide===cancel)currentGuide=null;window.removeEventListener('pagehide',cancel);document.removeEventListener('visibilitychange',visibility);node.remove()}
@@ -98,10 +103,11 @@ export function startGuidedIntake(initialUtterance='',language='en'){
  }
  async function record(){
   halt();const op=epoch;controller=new AbortController();
-  if(!voiceCapabilities(lang).recognition){status(copy.unavailable,'paused');return}
+  if(provider==='hosted'&&!hostedConsent){status(service.guided,'paused');return}
+  if(provider==='browser'&&!voiceCapabilities(lang).recognition){status(copy.unavailable,'paused');return}
   status(copy.connecting,'connecting');
   try{
-   const answer=await listen(lang,{signal:controller.signal,onReady:()=>{if(epoch===op&&!closed)status(copy.listening,'listening')},onInterim:t=>{if(epoch===op&&!closed)el('guidedStatus').textContent=t||copy.listening}});
+   const answer=await listen(lang,{provider,consent:hostedConsent,onProcessing:()=>{if(epoch===op&&!closed)status(service.processing,'connecting')},signal:controller.signal,onReady:()=>{if(epoch===op&&!closed)status(copy.listening,'listening')},onInterim:t=>{if(epoch===op&&!closed)el('guidedStatus').textContent=t||copy.listening}});
    if(closed||epoch!==op)return;
    el('guidedAnswer').value=answer;const skip=spokenSkip(answer);
    complete(answer,skip);
@@ -122,6 +128,8 @@ export function startGuidedIntake(initialUtterance='',language='en'){
  }
  node.addEventListener('click',ev=>{
   const action=ev.target.closest('[data-guided]')?.dataset.guided;
+  if(action==='allowHosted'){halt();provider='hosted';hostedConsent=true;button('allowHosted').hidden=true;node.querySelector('.context').textContent=service.method+' · '+service.hosted;void prompt()}
+  if(action==='native'){halt();provider='browser';hostedConsent=false;button('allowHosted').hidden=false;node.querySelector('.context').textContent=copy.intro;void prompt()}
   if(action==='cancel')cancel();if(action==='manual')review(true);
   if(action==='skip')complete('',true);if(action==='next')complete(el('guidedAnswer').value);
   if(action==='repeat')void prompt();if(action==='listen')void record();if(action==='finish')finishListening();

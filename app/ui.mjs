@@ -24,4 +24,22 @@ export const dialog=document.querySelector('#dialog');
 export function modal(title,content){dialog.innerHTML=`<div class="dialog-inner"><header class="dialogtop"><h2>${h(title)}</h2>${btn('','close','','closebtn','close').replace('type="button"','type="button" aria-label="Close dialog"')}</header><div id="dialogcontent">${content}</div></div>`;dialog.setAttribute('aria-label',title);if(!dialog.open)dialog.showModal()}
 export function fail(msg){const el=document.createElement('p');el.className='error';el.setAttribute('role','alert');el.textContent=msg;if(dialog.open){dialog.querySelector('.error')?.remove();dialog.querySelector('#dialogcontent').prepend(el)}else{document.querySelector('.content .error')?.remove();document.querySelector('.content,.login,#app').prepend(el)}}
 export function tone(status){return status==='resolved'||status==='active'?'dot':status==='reported'||status==='verification_pending'?'warn':'neutral'}
-export const waveform=()=>{const lines=[];for(let k=0;k<30;k++){const points=[];for(let i=0;i<=150;i++){const x=i*2,y=103+(k-15)*2.3+Math.sin(i/16+k/15)*Math.sin(i/30-.65)*60+Math.cos(i/25+.7*k/30)*Math.sin(i/25)*26;points.push(i?'L':'M',x.toFixed(1),' ',y.toFixed(1))}lines.push(`<path d="${points.join('')}" stroke="${k%4?'#bad899':'#e4ecbe'}" stroke-width=".8"/>`)}return `<svg class="wave-art" width="300" height="210" viewBox="0 0 300 210" preserveAspectRatio="none" fill="none" aria-hidden="true">${lines.join('')}</svg>`};
+// Fine contours describe a folded ribbon of sound on the briefing cover.
+export function waveform(){
+ const curves=[];
+ for(let layer=0;layer<38;layer++){
+  const t=layer/37, points=[];
+  for(let j=0;j<=96;j++){
+   const a=2*Math.PI*j/96;
+   const radial=1+.20*Math.cos(2*a-.8)+.065*Math.sin(3*a+.8*t);
+   const x=(38+32*t)*Math.cos(a)*radial;
+   const y=(68-32*t)*Math.sin(a)*radial;
+   const twist=-1.19+t*.94;
+   const px=81+115*t+x*Math.cos(twist)-y*Math.sin(twist);
+   const py=106-33*t+19*Math.sin(t*Math.PI)+x*Math.sin(twist)+y*Math.cos(twist);
+   points.push((j?'L':'M')+px.toFixed(2)+' '+py.toFixed(2));
+  }
+  curves.push(`<path d="${points.join('')}Z" stroke="${layer<15?'#c2b7f5':layer<27?'#f1ced4':'#eebb77'}"/>`);
+ }
+ return `<svg class="wave-art" viewBox="0 0 275 195" fill="none" stroke-width="1" aria-hidden="true" focusable="false">${curves.join('')}</svg>`;
+}

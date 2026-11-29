@@ -1,3 +1,4 @@
+import {hostedDictationConfigured,transcribeRecording} from './transcription.mjs';
 import {telephoneEnabled,telephoneGateway,telephonePreferences} from './telephone.mjs';
 import {compile} from '../core/protocol.mjs';
 import {project,execute} from '../core/engine.mjs';
@@ -44,10 +45,12 @@ export async function api(req,env) {
     const row=digest?await demo.session(digest):null;
     const voiceRealtime=live && Boolean(env.OPENAI_API_KEY);
     if(path==='/api/calls/dispatch'||path==='/api/calls/hook')return await telephoneGateway(req,env,store);
-    const body=post?await readBody(req):null;
+    const transcribing=path==='/api/voice/transcribe';
+    const hosted=hostedDictationConfigured(env,live);
+    const body=post&&!transcribing?await readBody(req):null;
     function demoIdentity(r){
       const [role,id='p1']=r.role.split(':');
-      return {userId:role==='patient'?'demo-patient-'+id:'demo-'+role,role,tenantId:r.workspace,patientId:id,patientIds:role==='doctor'?['p1','p2','p3']:[id]};
+      return {userId:role==='patient'?'demo-patient-'+id:'demo-'+role,role,tenantId:r.workspace,patientId:id,patientIds:role==='doctor'?['p1','p2','p3','p4']:[id]};
     }
     if(path==='/api/login' && post){
       let value,seconds,identity;
@@ -61,6 +64,11 @@ export async function api(req,env) {
         const workspace=row?.workspace || await demo.newWorkspace();
         value=crypto.randomUUID()+crypto.randomUUID();
         let target=row?demoIdentity(row).patientId:'p1';
+        if(body.demoPersona==='sunita'&&body.role==='patient'){
+          const demoClinic=await demo.read(workspace);
+          if(!demoClinic?.state.demoScenarios?.includes('sunita-v1'))throw problem(404,'This demo persona is unavailable.');
+          target='p4';
+        }
         if(body.patientId!==undefined){
           if(!row||demoIdentity(row).role!=='doctor'||body.role!=='patient')throw problem(403,'Choose a patient from the doctor dashboard.');
           const view=project((await demo.read(workspace)).state,demoIdentity(row));
@@ -72,7 +80,7 @@ export async function api(req,env) {
         if(digest)await demo.logout(digest);
         seconds=7*86400;identity=demoIdentity({role:selected,workspace});
       }
-      return json({mode,role:identity.role,needsEnrollment:!!identity.needsEnrollment,voiceRealtime},200,{'Set-Cookie':issue(req,name,value,seconds)});
+      return json({mode,role:identity.role,needsEnrollment:!!identity.needsEnrollment,voiceHosted:hosted&&ROLES.includes(identity.role),voiceRealtime},200,{'Set-Cookie':issue(req,name,value,seconds)});
     }
     if(path==='/api/logout' && post){
       if(live && token){try{await store.logout(token);}catch(e){if(e.status!==401)throw e;}}
@@ -83,7 +91,7 @@ export async function api(req,env) {
     if(live && token) {
       try{session=await store.identify(token);}catch(e){if(e.status!==401 || path!=='/api/session')throw e;}
     }else if(row)session=demoIdentity(row);
-    if(path==='/api/session' && !post)return json({mode,role:session?.role||null,telephoneEligible:Boolean(live&&session&&telephoneEnabled(env,session)),needsEnrollment:!!session?.needsEnrollment,scope:session?await hash(session.tenantId+':'+session.userId):null,voiceRealtime});
+    if(path==='/api/session' && !post)return json({mode,role:session?.role||null,voiceHosted:hosted&&ROLES.includes(session?.role),telephoneEligible:Boolean(live&&session&&telephoneEnabled(env,session)),needsEnrollment:!!session?.needsEnrollment,scope:session?await hash(session.tenantId+':'+session.userId):null,voiceRealtime});
     if(!session) throw problem(401,'Please enter your workspace.');
     if(path==='/api/redeem'&&post&&live){
       if(!session.needsEnrollment||typeof body.code!=='string'||!(/^[A-Fa-f0-9]{32}$/).test(body.code))throw problem(400,'Enter your unused activation code.');
@@ -106,6 +114,20 @@ export async function api(req,env) {
     }
     if(!snapshot)throw problem(404,'Workspace unavailable.');
     if(path==='/api/workspace' && !post)return json(project(snapshot.state,session));
+    if(transcribing){
+      if(!post)throw problem(405,'POST a recording to transcribe.');
+      if(!hosted)throw problem(503,'Hosted dictation is unavailable.');
+      if(!ROLES.includes(session.role)||snapshot.state.synthetic!==true)throw problem(403,'Synthetic role workspace required.');
+      if(session.role==='patient'&&!snapshot.state.patients.some(p=>p.id===session.patientId&&p.consent.monitoring))throw problem(403,'Grant monitoring consent before sending patient speech.');
+      return json(await transcribeRecording(req,env,async()=>{
+        if(session.role==='patient'){
+          const latest=await store.read(session.tenantId);
+          if(!latest?.state.patients.some(p=>p.id===session.patientId&&p.consent.monitoring))throw problem(403,'Monitoring consent is required.');
+        }
+        if(!await demo.voiceQuota('dictation:'+session.tenantId+':'+session.userId))throw problem(429,'Too many recordings. Try again in a minute.');
+        if(!live&&!await demo.voiceQuota('demo-dictation-global',40,3600000))throw problem(429,'Hosted demo transcription has reached its hourly limit.');
+      }));
+    }
     if(path==='/api/voice/session' && post){
       if(!voiceRealtime)throw problem(503,'Hosted voice is unavailable. Choose browser dictation.');
       const view=project(snapshot.state,session);

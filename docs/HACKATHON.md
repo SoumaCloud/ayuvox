@@ -1,10 +1,22 @@
-# Two-minute Ayuvox demo
-Use fictional information only. Before presenting, test microphone permission and playback in your chosen language on the actual phone. Have the editable transcript available if the device lacks that voice.
+# Ayuvox on stage
 
-1. **0:00–0:20** — Open the doctor dashboard. Say: “Doctors can design follow-ups by speaking. The patient can answer in their own language.” Tap Talk to Ayuvox and say “Show my patients.”
-2. **0:20–0:45** — Say “Add a patient.” Answer the first two spoken prompts to show conversational intake. Explain that the doctor reviews the draft. For a timed demo, return to the existing synthetic patient Ananya Sen.
-3. **0:45–1:15** — Switch to Patient and say “Start my check-in.” Consent, answer a question aloud, review and submit. Use a fictional refill difficulty when asked about medication access.
-4. **1:15–1:40** — Return to Doctor. Say “Read my weekly report.” Open the source statement and share the authorized medication concern with the support programme.
-5. **1:40–2:00** — Show the support queue and a previously completed case. Point out that staff recorded the outcome and the patient verified it. The full demo also supports stock movements and manual corrections.
+**Cast**  One presenter plays Dr Sanmay, Sunita Devi and a member of the medicine support team. Dr Ramesh is a fictional colleague. All records and stock belong to the synthetic clinic.
 
-Describe browser check-ins as the live path. Scheduled carrier calls require separately configured credentials and a verified consenting tester.
+**Before going on stage**  Open the private app on the presentation phone, allow microphone access and try one Hindi question and reply through its speaker. Use the same browser for every role so the handoffs stay in the same clinic. Set the device volume before handing it to the presenter. The centre microphone starts a turn. Allow the app to finish speaking before answering. Use the visible text controls if the room is noisy.
+
+| Time | Presenter says or does | What the audience should see |
+| --- | --- | --- |
+| 0:00 | Enter the doctor workspace. Let the welcome play, or use the greeting playback control. Pause so the audience hears Sanmay addressed by name. | Today's work is already on screen. |
+| 0:15 | **Sanmay:** “Show Sunita Devi's weekly report.” | Sunita's individual report opens. Use its playback control and open a linked patient statement. |
+| 0:40 | **Sanmay:** “Add a patient.” Answer the first question with a fictional name. Show the editable answer, then leave the draft and return to the dashboard. | The clinician can speak one detail at a time and review it. The rest of this demonstration uses Sunita's existing plan. |
+| 1:05 | Switch to Sunita's patient workspace. Play her Hindi welcome. **Sunita:** “मेरा चेक इन शुरू करें।” Confirm consent when prompted. Answer the displayed approved questions in Hindi. For a medication-access question say “मैंने आज अपनी दवा ली। अगली बार दवा खरीदने में मदद चाहिए।” | The patient hears a question, replies and sees her words. Review and submit the answers. |
+| 1:45 | **Sunita:** “मेरी रिपोर्ट दिखाइए।” Open the latest check-in evidence. | The audience can follow the report back to the words Sunita confirmed. |
+| 2:05 | Switch to the medicine support team. Open Dr Ramesh’s existing request about **Sample medicine D**. Check the inventory, then reply to his request with the displayed quantity. In a fresh clinic it is eight packs. Ask the doctor to discuss the access concern. | The request and response have a visible status. Stock is synthetic. A request for discussion does not place a call. |
+| 2:40 | Return as the doctor and open Sunita’s handoff. Read the support team's reply and show the next action. | The medicine question has an owner and a recorded answer. |
+| 2:55 | **Presenter:** “The patient speaks in her own language. The doctor can see where the report came from, and the care team can see who is following up.” | Finish on the patient-specific record. |
+
+### If the judges ask
+
+- **“Is that a real voice?”** The app uses the device's available speech recognition and spoken playback. Wispr Flow can dictate into an editable field. The in-app microphone works through the browser.
+- **“Did you call a pharmacy or book a visit?”** This demonstration records a request between workspaces. External calls and appointment bookings require a connected service.
+- **“Did the app prescribe medicine?”** The clinician defines and approves monitoring. The patient reports what happened. The support team looks up stock and coordinates access.
