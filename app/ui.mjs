@@ -39,7 +39,7 @@ export function waveform(){
    const py=106-33*t+19*Math.sin(t*Math.PI)+x*Math.sin(twist)+y*Math.cos(twist);
    points.push((j?'L':'M')+px.toFixed(2)+' '+py.toFixed(2));
   }
-  curves.push(`<path d="${points.join('')}Z" stroke="${layer<15?'#c2b7f5':layer<27?'#f1ced4':'#eebb77'}"/>`);
+  curves.push(`<path d="${points.join('')}Z" stroke="${layer<15?'#9fcab8':layer<27?'#d9eee0':'#73ad8e'}"/>`);
  }
  return `<svg class="wave-art" viewBox="0 0 275 195" fill="none" stroke-width="1" aria-hidden="true" focusable="false">${curves.join('')}</svg>`;
 }

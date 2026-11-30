@@ -2,16 +2,31 @@
   "id": "/",
   "name": "Ayuvox Care Workspace",
   "short_name": "Ayuvox",
-  "description": "Voice check-ins, monitoring plans and care follow-ups in a synthetic demo.",
+  "description": "Voice check-ins, care plans, reports and medicine access.",
   "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "theme_color": "#262943",
-  "background_color": "#f8f7f3",
+  "theme_color": "#164c3c",
+  "background_color": "#f7faf7",
   "icons": [
-    {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

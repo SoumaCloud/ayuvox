@@ -5,7 +5,7 @@ import {intakeModal,parseIntake} from './records.mjs';
 import {appState,h,icon} from './ui.mjs';
 
 const steps=[
- {field:'name',label:'Patient name',prompt:'What is the synthetic patient’s name?'},
+ {field:'name',label:'Patient name',prompt:'What is the patient’s name?'},
  {field:'age',label:'Age',prompt:'How old is the patient, in years?'},
  {field:'condition',label:'Reason for follow-up',prompt:'What condition or concern are you following up on?'},
  {field:'language',label:'Preferred language',prompt:'Which language does the patient prefer: English, Hindi, or Bengali?'},
@@ -63,7 +63,7 @@ export function startGuidedIntake(initialUtterance='',language='en'){
  node.lang=lang;node.className='guided-sheet';node.setAttribute('aria-labelledby','guidedTitle');
  node.innerHTML=`<div id="guidedIntake" class="guided-body">
  <div class="row spread"><span class="guided-emblem">${icon('wave',21)}</span><button type="button" data-guided="cancel" class="closebtn" aria-label="Close guided intake">${icon('close',16)}</button></div>
- <h2 id="guidedTitle">Add a patient by voice</h2><p class="context">Use fictional details. Your browser’s speech service listens after each spoken question.</p>
+ <h2 id="guidedTitle">Add a patient by voice</h2><p class="context">Answer after each question, or edit your words before saving.</p>
  ${hostedAvailable?`<div id="guidedService"><p class="context">${h(service.guided)}</p><div class="row"><button type="button" class="linebtn" data-guided="allowHosted">${h(service.allow)}</button><button type="button" class="textbtn" data-guided="native">${h(service.native)}</button></div></div>`:''}
  <div class="guided-progress" id="guidedProgress"></div><h3 id="guidedQuestion"></h3>
  <label class="fieldlabel">Your answer<input id="guidedAnswer" class="field" type="text" maxlength="1200" autocomplete="off"></label>

@@ -76,7 +76,7 @@ export function labModal(id){
  const p=getPatient(id);if(!p)throw new Error('Patient record unavailable.');
  const now=new Date(),local=new Date(+now-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
  modal('Add a measurement',`<p class="context">${h(p.name)} · Clinician entry</p><form id="labform" data-id="${h(p.id)}">${input('labName','Measurement','Blood glucose','text','required maxlength="80"')}<div class="field-pair">${input('labValue','Value','','number','step="any" required')}${input('labUnit','Unit','mg/dL','text','required maxlength="32"')}</div>
- ${input('labDate','Measured at (local time)',local,'datetime-local','required')}${input('labSource','Source document or device','','text','required maxlength="200" placeholder="e.g. Synthetic laboratory report #7"')}
+ ${input('labDate','Measured at (local time)',local,'datetime-local','required')}${input('labSource','Source document or device','','text','required maxlength="200" placeholder="e.g. Laboratory report #7"')}
  <div class="dialog-actions"><button class="button" type="submit">Save measurement</button></div></form>`);
 }
 export function labAction(patientId){return {type:'lab',patientId,name:document.querySelector('#labName')?.value.trim()||'Blood glucose',value:Number(val('labValue')),unit:val('labUnit'),source:val('labSource'),measuredAt:new Date(val('labDate')).toISOString()}}

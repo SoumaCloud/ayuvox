@@ -191,7 +191,7 @@ export function listen(lang = 'en', {provider = 'browser', consent=false, onProc
         const text = finals.join(' ').trim();
         if (text) end(null, text); else onInterim?.(interim.join(' ').trim());
       };
-      recognition.onerror = e => end(new Error(recognitionErrors[e.error] || 'Recognition stopped. Try again or type your answer.'));
+      recognition.onerror = e => {const error=new Error(recognitionErrors[e.error] || 'Recognition stopped. Try again or type your answer.');error.code=e.error;end(error);};
       recognition.onend = () => end(new Error('No final transcript was received. Try again or type your answer.'));
       cleanup(() => {
         recognition.onstart = recognition.onresult = recognition.onerror = recognition.onend = null;

@@ -176,9 +176,9 @@ export function openTalk(context) {
       <p class="talk-note">You can edit your words before continuing.</p>
       <button type="button" class="talk-submit" data-talk="continue">Continue ${icon('arrow',16)}</button>
     </section>
-    <div id="talk-provider" hidden><label><input id="talk-hosted-consent" type="checkbox"> Send my synthetic command recordings to OpenAI for transcription in this workspace tab.</label><button type="button" data-talk="use-provider" class="talk-text-link">Use OpenAI microphone</button></div>
+    <div id="talk-provider" hidden><label class="checklabel"><input id="talk-hosted-consent" type="checkbox"> Allow voice recording</label><p class="talk-note">Recordings are sent to OpenAI to turn your speech into text.</p></div>
     <div class="talk-audio-tools"><label><input id="talk-feedback" type="checkbox"><span id="talk-feedback-label"></span></label><button type="button" class="talk-text-link" data-talk="help-audio"></button></div>
-    <p id="talk-method" class="talk-note">Use synthetic details. Your browser may send audio to its speech service.</p>
+    <p id="talk-method" class="talk-note">Your browser may send audio to its speech service.</p>
   </div>`;
   document.body.append(sheet);
   const el = selector => sheet.querySelector(selector);
@@ -187,7 +187,8 @@ export function openTalk(context) {
   const scope = context.scope || 'default';
   let lang = preferredTalkLanguage(context.language,scope), mode = 'browser', capture, helpPlayback, phase='idle', closed=false;
   const hostedConsent=el('#talk-hosted-consent'), providerKey='ayuvox-talk-hosted:'+scope;
-  const canHost=()=>false;
+  const canHost=()=>Boolean(context.voiceHosted && voiceCapabilities(lang).hosted);
+  let nativeFailed=!voiceCapabilities(lang).recognition;
   try{hostedConsent.checked=canHost()&&sessionStorage.getItem(providerKey)==='on';}catch{}
   let provider=hostedConsent.checked?'hosted':'browser';
   const feedback = el('#talk-feedback');
@@ -197,13 +198,11 @@ export function openTalk(context) {
   select.value = lang;
   function updateControls() {
     const supported = provider==='hosted'?canHost() && hostedConsent.checked:voiceCapabilities(lang).recognition;
-    el('#talk-provider').hidden=!canHost();
-    el('[data-talk=use-provider]').textContent=provider==='hosted'?'Use browser microphone':'Use OpenAI microphone';
-    el('[data-talk=use-provider]').disabled=provider==='hosted'?!voiceCapabilities(lang).recognition:!hostedConsent.checked;
+    el('#talk-provider').hidden=!(canHost() && (nativeFailed||provider==='hosted'));
     const typing = mode === 'wispr';
     const busy = phase==='starting'||phase==='listening'||phase==='finishing';
-    mic.disabled = !supported || phase==='finishing';
-    mic.setAttribute('aria-label',phase==='starting'?'Cancel microphone':phase==='listening'?'Finish listening':phase==='finishing'?'Finishing transcript':'Start listening');
+    mic.disabled = closed || (!supported && !canHost());
+    mic.setAttribute('aria-label',phase==='starting'?'Cancel microphone':phase==='listening'?'Finish listening':phase==='finishing'?'Cancel transcription':'Start listening');
     mic.innerHTML = icon(busy?'stop':'mic',30);
     proceed.disabled = !input.value.trim() || closed;
     sheet.dataset.phase = phase;
@@ -265,6 +264,9 @@ export function openTalk(context) {
   async function record() {
     if (closed || capture || mode !== 'browser') return;
     helpPlayback?.abort(); helpPlayback=undefined;
+    if(canHost() && nativeFailed && !hostedConsent.checked){
+      updateControls();setStatus(say('Allow voice recording below to use this microphone.','माइक्रोफ़ोन इस्तेमाल करने के लिए नीचे रिकॉर्डिंग की अनुमति दें।','এই মাইক্রোফোন ব্যবহারের জন্য নীচে রেকর্ডিংয়ের অনুমতি দিন।'));return;
+    }
     if (provider==='browser' && !voiceCapabilities(lang).recognition) {
       setStatus(say('Browser dictation is unavailable here. You can type your command or try a microphone-enabled browser.','यहाँ ब्राउज़र आपकी आवाज़ नहीं ले सकता। अपना निर्देश लिखें या किसी दूसरे ब्राउज़र में माइक्रोफ़ोन आज़माएँ।','এখানে ব্রাউজার কথা শুনতে পারছে না। নির্দেশ লিখুন অথবা অন্য ব্রাউজারে মাইক্রোফোন ব্যবহার করুন।'));
       showManual(); return;
@@ -289,7 +291,10 @@ export function openTalk(context) {
     } catch (error) {
       if (closed || capture!==controller) return;
       capture=undefined; phase='idle'; interim.textContent='';updateControls();
-      setStatus(error.name==='AbortError'?'Listening stopped.':error.message.replace(/your answer/g,'your command'));
+      if(provider==='browser' && ['network','service-not-allowed','language-not-supported'].includes(error.code) && canHost()){
+        nativeFailed=true;updateControls();
+        setStatus('The browser speech service disconnected. Allow voice recording below, then speak again.');
+      }else setStatus(error.name==='AbortError'?'Listening stopped. Tap to try again.':error.message.replace(/your answer/g,'your command'));
       mic.focus({preventScroll:true});
     }
   }
@@ -330,7 +335,7 @@ export function openTalk(context) {
       case 'wispr':
         cancelCapture();showManual();setStatus('Ready to type or dictate.');break;
       case 'mic':
-        if (phase==='starting') {cancelCapture();setStatus('Microphone cancelled.');updateControls();}
+        if (phase==='starting'||phase==='finishing') {cancelCapture();setStatus('Microphone cancelled.');updateControls();}
         else if (phase==='listening') {phase='finishing';updateControls();setStatus('Finishing transcript…');finishListening();}
         else if (phase==='idle') { if (mode==='browser') input.value=''; mode='browser'; updateControls(); void record(); }
         break;
@@ -349,7 +354,8 @@ export function openTalk(context) {
     cancelCapture();provider=hostedConsent.checked?'hosted':'browser';mode='browser';
     try{sessionStorage.setItem(providerKey,hostedConsent.checked?'on':'off');}catch{}
     updateControls();
-    setStatus(hostedConsent.checked?'Tap the microphone to record, then tap again to transcribe with OpenAI.':'Ready for browser dictation.');
+    setStatus(hostedConsent.checked?'Listening will start now. Tap the microphone to finish.':'Ready to listen.');
+    if(hostedConsent.checked)void record();
   });
   feedback.addEventListener('change',()=>{
     setSpokenFeedback(feedback.checked,scope);

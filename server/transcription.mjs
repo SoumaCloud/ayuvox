@@ -48,7 +48,11 @@ export async function transcribeRecording(req,env,authorizeUpload) {
     const signal=typeof AbortSignal.any==='function'?AbortSignal.any([req.signal,timeout]):timeout;
     provider=await fetch('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY},body:upload,signal,redirect:'error'});
   }catch{throw problem(503,'Transcription could not finish. Retry or type your answer.');}
-  if(!provider.ok)throw problem(provider.status===429?429:503,'Hosted transcription is temporarily unavailable. Retry or type your answer.');
+  if(!provider.ok){
+    const detail=await provider.json().catch(()=>({}));
+    if(['credit_balance_exhausted','insufficient_quota'].includes(detail.error?.code))throw problem(402,'Voice transcription needs OpenAI API credits. Your recording was released. Add credits, then try again.');
+    throw problem(provider.status===429?429:503,'Voice transcription could not connect. Tap the microphone to try again.');
+  }
   let result;
   try{result=await provider.json();}catch{throw problem(503,'The transcription provider returned an unreadable response.');}
   if(typeof result.text!=='string'||!result.text.trim())throw problem(422,'No speech was recognized. Try again or type your answer.');
