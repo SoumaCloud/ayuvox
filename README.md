@@ -21,9 +21,11 @@ The workspace brings inventory, consented medication enquiries and clinician dis
 
 ### Voice and phone access
 
-The single voice button at the bottom starts an in-app listening turn. Choose English, Hindi or Bengali and speak after the listening indicator appears. Navigation opens the requested view and replies aloud. Care plans and patient answers remain editable and require confirmation before saving. Use a supported microphone-enabled browser such as Chrome or Safari on HTTPS or localhost.
+Tap the centre voice button to focus the Wispr Flow dictation field. On desktop, use your installed Flow shortcut. On iPhone use the Flow keyboard. On Android use the Flow Bubble. Dictate, review the inserted words and continue. Ayuvox uses the same input for patient answers and care-team messages.
 
-The configured speech provider supplies spoken replies. Gemini can handle recordings and spoken replies with a server-side GEMINI_API_KEY. If the provider is unavailable, Ayuvox uses a matching installed device voice and labels the source. A language without an available device voice keeps the reply text visible. The app requires a tap to listen and stops recording on cancellation or when leaving the page.
+OpenAI interprets free-form care tasks when configured with available API credit. Basic navigation uses the app's own routing first. Gemini supplies spoken playback in the current deployment. A matching installed voice is available when the playback provider fails.
+
+The app asks for missing patient details and prepares report, laboratory or care-plan forms for review. Saving requires confirmation. Reviewed clinician reports become available in the patient's own workspace. A patient can include their current report in a private message to their doctor.
 
 The app can be added to the phone home screen through Safari Share or Chrome's menu. Discussion and appointment requests are recorded inside the app. External telephone calls require the separately configured provider. All prototype patient records remain synthetic.
 
@@ -37,7 +39,7 @@ npm start
 
 Open **http://127.0.0.1:4173**. Local startup and the unit suite use only Node built-ins. Edits persist in `.runtime/workspace.sqlite` and role switches keep the same clinic. Your demo cookie lasts seven days. Use a separate browser profile to start another demo. Never enter real patient details.
 
-Tap the centre voice button in a microphone-enabled browser on localhost or HTTPS. The app offers English, Hindi and Bengali question sets. Recognition and playback depend on browser support, microphone permission and installed voices. You can review every transcript before submitting it.
+Tap the centre voice button and dictate using Wispr Flow. The app offers English, Hindi and Bengali question sets. Recognition and playback depend on browser support, microphone permission and installed voices. You can review every transcript before submitting it.
 
 ## Two-minute walkthrough
 

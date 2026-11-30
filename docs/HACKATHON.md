@@ -2,7 +2,7 @@
 
 **Cast**  One presenter plays Dr Sanmay, Sunita Devi and a member of the medicine support team. Dr Ramesh is a fictional colleague. All records and stock belong to the synthetic clinic.
 
-**Before going on stage**  Open the private app on the presentation phone, allow microphone access and try one Hindi question and reply through its speaker. Use the same browser for every role so the handoffs stay in the same clinic. Set the device volume before handing it to the presenter. The centre microphone starts listening directly in the app. Allow the app to finish speaking before answering. Use the visible text controls if the room is noisy.
+**Before going on stage**  Open the private app on the presentation phone, allow microphone access and try one Hindi question and reply through its speaker. Use the same browser for every role so the handoffs stay in the same clinic. Set the device volume before handing it to the presenter. The centre microphone opens the Wispr Flow dictation field. Use the Flow shortcut or phone keyboard, then review and continue. Allow the app to finish speaking before answering. Use the visible text controls if the room is noisy.
 
 | Time | Presenter says or does | What the audience should see |
 | --- | --- | --- |
