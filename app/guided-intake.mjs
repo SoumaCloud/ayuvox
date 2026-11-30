@@ -51,12 +51,16 @@ export function startGuidedIntake(initialUtterance='',language='en'){
  const lang=languageTag(language),copy=locales[lang];
  const flow=flowWords(lang);
  const answer=(field,value)=>lang==='en'?answerFor(field,value):localAnswer(field,value,lang);
- const promptText=i=>copy.prompts?.[i]||steps[i].prompt;
+ const promptText=i=>{
+  const question=copy.prompts?.[i]||steps[i].prompt;
+  if(i!==0||!initialUtterance)return question;
+  return ({en:'Let’s create the patient dashboard and prepare check-ins in Ayuvox. ',hi:'आइए मरीज़ का डैशबोर्ड बनाएँ और ऐप में चेक-इन की योजना तैयार करें। ',bn:'চলুন রোগীর ড্যাশবোর্ড আর অ্যাপে চেক-ইনের পরিকল্পনা তৈরি করি। '})[lang]+question;
+ };
  if(appState.session?.role!=='doctor')throw new Error('Open a doctor workspace to add a patient.');
  currentGuide?.();
  const parsed=parseIntake(initialUtterance),answers={};
  const raw={};
- for(const key of ['name','age','condition','language'])if(parsed[key])answers[key]=parsed[key];
+ for(const key of ['name','age','condition','language'])if(parsed[key]&&(key!=='condition'||parsed.name))answers[key]=parsed[key];
  const node=document.createElement('dialog');
  node.lang=lang;node.className='guided-sheet';node.setAttribute('aria-labelledby','guidedTitle');
  node.innerHTML=`<div id="guidedIntake" class="guided-body">

@@ -9,11 +9,12 @@ const textarea=(id,label,value='',attrs='')=>`<label class="fieldlabel" for="${i
 const val=id=>document.getElementById(id).value.trim();
 export function parseIntake(instruction){
  const normalized=instruction.trim();
- const careAt=normalized.search(/\b(?:ask (?:him |her |them |the patient )?(?:about|whether|if|how|what|when|which)|monitor\b|check in\b|schedule (?:a |the )?(?:daily )?check|call (?:him|her|them)\b)/i);
+ const careAt=normalized.search(/\b(?:ask (?:him |her |them |the patient )?(?:about|whether|if|how|what|when|which|questions?\b|ques\b)|monitor\b|check in\b|schedule (?:a |the )?(?:daily )?check|call (?:him|her|them)\b)/i);
  const detail=careAt>=0?normalized.slice(0,careAt):normalized;
  const prefix=detail.match(/\b(?:new patient|(?:add|register|create|enroll|enrol)\s+(?:(?:a|new|a new)\s+)?patient|my patient(?: is)?)\b\s*(?:named\s+|called\s+|is\s+)?[,:]?\s*/i);
  const nameText=prefix?detail.slice(prefix.index+prefix[0].length):'';
- const name=nameText.replace(/^(?:mr|mrs|ms|miss|dr)\.?\s+/i,'').split(/[,.;!?\n]|\s+\b(?:aged?|has|is|with|who|speaks|diagnosed|taking|medication)\b|\s+\d+\b/i)[0].trim();
+ let name=nameText.replace(/^(?:mr|mrs|ms|miss|dr)\.?\s+/i,'').split(/[,.;!?\n]|\s+\b(?:aged?|has|is|with|who|speaks|diagnosed|taking|medication)\b|\s+\d+\b/i)[0].trim();
+ if(/^(?:there\b|here\b|a patient\b|someone\b|make\b|create\b|please\b|schedule\b|dashboard\b|need\b|we have\b)/i.test(name))name='';
  const age=detail.match(/\b(?:age[d]?\s*(?:is\s+)?|is\s+)(\d{1,3})\b|\b(\d{1,3})[ -]*(?:years? old|years? of age|y\/o)\b/i);
  const condition=detail.match(/\b(?:has(?: been diagnosed with)?|diagnosed with|condition(?: is)?|with a diagnosis of|presenting with)\s+([^,.;!?\n]+)/i)?.[1]?.split(/\s+and\s+(?:takes|is taking|speaks)/i)[0]?.trim()||'';
  const medication=detail.match(/\b(?:currently takes|takes|is taking|medications? (?:are|is|include))\s+([^.;!?\n]+)/i)?.[1]||'';

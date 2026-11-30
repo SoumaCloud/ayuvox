@@ -81,6 +81,9 @@ function openCheckin(language){
 let conversationPatientId=null;
 const care=careConversation({state:s,act,language:dashboardLanguage,spoken:()=>spokenFeedbackEnabled(s.session.scope),talk,checkin:openCheckin});
 async function interpretTask(text,context){
+ // Explicit enrollment is unambiguous even when the same sentence asks for a dashboard or calls.
+ // Start the missing-details interview rather than making a model reinterpret this supported entry point.
+ if(context.role==='doctor')try{const entry=resolveTalk(text,context);if(entry.type==='enroll')return entry}catch{}
  // Common read-only routes work without spending an AI request.
  const changes=/\b(?:make|create|draft|prepare|change|update|record|add|new)\b|बन|जोड़|बदल|तैयार|লিখ|তৈরি|বদল/i.test(text);
  if(!changes){
@@ -110,7 +113,7 @@ function talk(){
     const patient=s.data.patients.find(p=>p.id===patientId);
     if(type==='enroll'&&role==='doctor'){
       const details=parseIntake(text);
-      if(details.name&&details.instruction)return intakeModal(text);
+      if(details.name&&details.age&&details.condition&&details.language&&details.instruction)return intakeModal(text);
       return startGuidedIntake(text,language);
     }
     if((type==='inventory'||type==='lowStock')&&role==='pharma'){stockFilter(type==='lowStock'?'low':'all');return go('Inventory')}
