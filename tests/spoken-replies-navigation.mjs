@@ -62,7 +62,7 @@ try{
   assert.match(hi,/[\u0900-\u097f]/);assert.ok(select('#patientsearch'));
   assert.equal(audio.length,1,'simple navigation produced duplicate acknowledgements');
   await command('होम',{lang:'hi',feedback:false,expectSpoken:false});
-  assert.equal(text('h1'),'Hello, Doctor');
+  assert.match(text('h1'),/Hello, (Dr Sanmay|Doctor)/);
   await click('button.talk-dock, .talk-dock button, .talk-dock[data-act]');
   assert.equal(select('#talk-language').value,'hi','language was not retained in this scope');
   assert.equal(select('#talk-feedback').checked,false,'mute preference was not retained');

@@ -5,7 +5,9 @@ export function concerns(){
  const filters={all:'All',open:'Open',resolved:'Resolved',affordability:'Medication access',safety:'Safety review'};
  const rows=all.filter(c=>tab==='all'||(tab==='open'?c.status!=='resolved':tab==='resolved'?c.status==='resolved':c.kind===tab));
  const intro=s.session.role==='pharma'?'Check medicine availability, reply to the care team and follow up on shared cases.':'';
- return heading(roles[s.session.role],intro)+`<div class="tabs" aria-label="Filter follow-ups">${Object.entries(filters).map(([key,label])=>btn(label,'filter',key,key===tab?'active':'')).join('')}</div>`+
+ const stock=s.data.inventory||[],low=stock.filter(i=>i.quantity<=i.reorderPoint);
+ const desk=s.session.role==='pharma'?`<div class="medicine-strip"><div><span class="kicker">Care coordination</span><strong>${all.filter(c=>c.status!=='resolved').length}</strong><span>Open patient requests</span></div><div><span class="kicker">Medicine availability</span><strong>${stock.length}</strong><span>Items in your stockroom</span></div><div><span class="kicker">Stock review</span><strong>${low.length}</strong><span>Items at reorder level</span></div>${btn('Open stockroom','nav','Inventory','linebtn','right')}</div>`:'';
+ return heading(roles[s.session.role],intro)+desk+`<div class="tabs" aria-label="Filter follow-ups">${Object.entries(filters).map(([key,label])=>btn(label,'filter',key,key===tab?'active':'')).join('')}</div>`+
   `<section class="panel case-list">${list(rows,c=>`<button type="button" class="case-row" data-act="case" data-ref="${h(c.id)}">
   <span class="follow-icon">${icon(c.kind==='affordability'?'inbox':'flag',18)}</span><span class="follow-copy"><strong>${h(c.summary)}</strong><small>${h(getPatient(c.patientId)?.name||'Shared case')} · ${h(date(c.at))}</small></span>${tag(statusName(c.status),tone(c.status))}${icon('right',16)}</button>`,'No matching cases.')}</section>`;
 }

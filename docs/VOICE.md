@@ -45,3 +45,7 @@ The app's input controls now focus a reviewable field for Wispr Flow. On desktop
 OpenAI generates the reply audio through the authenticated server route POST /api/voice/speak. Configure OPENAI_API_KEY privately and enable AYUVOX_DEMO_OPENAI_SPEECH=true for synthetic demo use. The app requests permission to send reply text and identifies the audio as AI-generated. It shows a configuration message when unavailable. Audio is streamed with no-store headers and playback can be stopped.
 
 The hackathon adapter uses the documented Speech API with gpt-4o-mini-tts and marin. OpenAI currently schedules this API's model shutdown for January 6, 2027. Migrate this adapter to the recommended Realtime output before that date. Tests use stubbed provider audio and cannot establish pronunciation quality. [OpenAI speech guide](https://developers.openai.com/api/docs/guides/text-to-speech)
+
+## Current unified interface
+
+The latest interface uses one central microphone to start an in-app browser recognition turn. The earlier Wispr-only input was superseded. Patient check-ins, notes and guided intake use browser capture with visible stop controls and editable text. OpenAI spoken output falls back to a matching installed voice when the service is unavailable. Device playback is explicitly labelled. A repeated provider failure is held for ten minutes in the same workspace and tab. The app is tap-to-talk.

@@ -22,7 +22,7 @@ export function parseIntake(instruction){
 }
 export function intakeModal(utterance='',fields=null){
  const p=fields?{...parseIntake(''),...fields}:parseIntake(utterance);
- modal('New synthetic patient',`<p class="context">Review the patient details and care instructions before saving.</p>
+ modal('New patient',`<p class="context">Review the patient details and care instructions before saving.</p>
  ${utterance?`<details><summary>Original instruction</summary><p class="context">${h(utterance)}</p></details>`:'<div class="row">'+btn('Answer by voice','guidedIntake','','linebtn','mic')+btn('Use spoken example','intakeExample','','textbtn','wave')+'</div>'}
  <form id="intakeform"><div class="field-pair">${input('newName','Patient name',p.name,'text','required maxlength="100"')}${input('newAge','Age in years',p.age,'number','required min="0" max="125" step="1"')}</div>
  ${input('newCondition','Condition / reason for follow-up',p.condition,'text','maxlength="480"')}
@@ -80,7 +80,7 @@ export function labModal(id){
  <div class="dialog-actions"><button class="button" type="submit">Save measurement</button></div></form>`);
 }
 export function labAction(patientId){return {type:'lab',patientId,name:document.querySelector('#labName')?.value.trim()||'Blood glucose',value:Number(val('labValue')),unit:val('labUnit'),source:val('labSource'),measuredAt:new Date(val('labDate')).toISOString()}}
-export function linkPanel(p){const doctor=s.session.role==='doctor';if(!doctor)return '';return box('Patient access',`<p>Check-ins take place in the patient’s browser. Eligible test accounts can also opt into English telephone check-ins in their own sharing settings.</p>`+(s.session.mode==='demo'?btn('Open patient demo','demoPatient',p.id,'linebtn','users'):btn('Create activation code','activation',p.id,'linebtn','lock')))}
+export function linkPanel(p){const doctor=s.session.role==='doctor';if(!doctor)return '';return box('Patient access',`<p>Check-ins take place in the patient’s browser. Eligible test accounts can also opt into English telephone check-ins in their own sharing settings.</p>`+(s.session.mode==='demo'?btn('Open patient workspace','demoPatient',p.id,'linebtn','users'):btn('Create activation code','activation',p.id,'linebtn','lock')))}
 export function redeemPanel(){return heading('Connect your care record')+box('Activation code',`<p>Enter the one-time code your clinician shared with you.</p><form id="redeemform">${input('redeemCode','Activation code','','text','required autocomplete="off" maxlength="160"')}<button class="button" type="submit">Connect my record</button></form>`)}
 export function editProfile(p){
  modal('Edit patient details',`<form id="profileform" data-id="${h(p.id)}"><div class="field-pair">${input('newName','Patient name',p.name,'text','required maxlength="100"')}${input('newAge','Age in years',p.age,'number','min="0" max="125" required step="1"')}</div>${input('newCondition','Condition / reason for follow-up',p.condition||'','text','maxlength="480"')}<label class="fieldlabel">Preferred language<select class="field" id="newLang">${langOptions(p.language)}</select></label>${input('newMedications','Current medications (separate with commas)',p.medications.join(', '),'text','maxlength="500"')}<div class="dialog-actions"><button type="submit" class="button">Save changes</button></div></form>`);

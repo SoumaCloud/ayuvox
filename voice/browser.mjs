@@ -1,5 +1,5 @@
 // Only explicit UI actions start playback or capture.
-import {playHostedText,canPlayHosted,speechSetupMessage} from './output.mjs';
+import {playHostedText,canPlayHosted} from './output.mjs';
 import {languageCode, languageName, locale} from './languages.mjs';
 import {realtimeTurn} from './realtime.mjs';
 import {captureTurn,supportsHostedCapture} from './capture.mjs';
@@ -7,17 +7,54 @@ export {languageName, questionFor} from './languages.mjs';
 
 let active;
 let outputConfig=null;
+const failedScopes=new Map();
+const outputHoldMs=10*60*1000;
+const sourceText={
+ en:{device:'Device voice',openai:'OpenAI voice',failed:'OpenAI voice is unavailable. Using an installed device voice.',unavailable:'OpenAI voice is unavailable and this device has no matching installed voice. You can read the reply on screen.'},
+ hi:{device:'डिवाइस की आवाज़',openai:'OpenAI की आवाज़',failed:'OpenAI की आवाज़ उपलब्ध नहीं है। इस डिवाइस की स्थापित आवाज़ इस्तेमाल हो रही है।',unavailable:'OpenAI की आवाज़ और इस भाषा की स्थापित डिवाइस आवाज़ उपलब्ध नहीं हैं। स्क्रीन पर जवाब पढ़ें।'},
+ bn:{device:'ডিভাইসের কণ্ঠস্বর',openai:'OpenAI কণ্ঠস্বর',failed:'OpenAI কণ্ঠস্বর অনুপলব্ধ। ডিভাইসে ইনস্টল করা কণ্ঠস্বর ব্যবহার হচ্ছে।',unavailable:'OpenAI কণ্ঠস্বর ও এই ভাষার ইনস্টল করা কণ্ঠস্বর পাওয়া যাচ্ছে না। স্ক্রিনে উত্তর পড়ুন।'}
+};
+function providerOnHold(scope){
+ if(!scope)return false;
+ let until=failedScopes.get(scope)||0;
+ try{until=Math.max(until,Number(globalThis.sessionStorage?.getItem('ayuvox:output-retry:'+scope))||0)}catch{}
+ return until>Date.now();
+}
+function holdProvider(scope){
+ const until=Date.now()+outputHoldMs;
+ failedScopes.set(scope,until);
+ try{globalThis.sessionStorage?.setItem('ayuvox:output-retry:'+scope,String(until))}catch{}
+}
+function hostedEligible(){return outputConfig?.enabled && !!outputConfig.scope && canPlayHosted() && !providerOnHold(outputConfig.scope)}
+export function voiceOutputStatus(lang='en'){
+ const copy=sourceText[languageCode(lang)],provider=hostedEligible()?'openai':'device';
+ return {provider,label:copy[provider],reason:provider==='device'?copy.failed:''};
+}
+function showOutputSource(lang,device){
+ const copy=sourceText[languageCode(lang)],doc=globalThis.document;
+ if(!doc?.body)return;
+ const prior=doc.getElementById?.('ayuvox-output-source');
+ if(!device){prior?.remove();return}
+ const activeDialog=Array.from(doc.querySelectorAll?.('dialog[open]')||[]).at(-1);
+ const host=activeDialog?.querySelector('.talk-body,.guided-body,.dialog-inner')||activeDialog||doc.querySelector?.('.top-right')||doc.body;
+ const badge=prior||doc.createElement('span');
+ badge.id='ayuvox-output-source';badge.className='synlabel';badge.textContent=copy.device;badge.title=copy.failed;
+ badge.setAttribute('role','status');badge.setAttribute('aria-label',copy.failed);
+ if(badge.parentElement!==host)host.append(badge);
+ const EventType=doc.defaultView?.CustomEvent||globalThis.CustomEvent;
+ if(typeof EventType==='function')doc.dispatchEvent?.(new EventType('ayuvox:voice-output',{detail:voiceOutputStatus(lang)}));
+}
 export function configureVoiceOutput({enabled=false,scope}={}){
  const next={enabled:enabled===true,scope:typeof scope==='string'?scope:''};
- if(next.enabled!==outputConfig?.enabled||next.scope!==outputConfig?.scope)stopVoice();
+ if(next.enabled!==outputConfig?.enabled||next.scope!==outputConfig?.scope){stopVoice();globalThis.document?.getElementById?.('ayuvox-output-source')?.remove()}
  outputConfig=next;
 }
 const speechAPI = () => globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
 
-function matchingVoice(lang) {
+function matchingVoice(lang,localOnly=false) {
   const voices = globalThis.speechSynthesis?.getVoices() || [];
   const norm = code => code.toLowerCase().replaceAll('_', '-');
-  const candidates = voices.filter(v => norm(v.lang).split('-')[0] === languageCode(lang));
+  const candidates = voices.filter(v => norm(v.lang).split('-')[0] === languageCode(lang) && (!localOnly||v.localService===true));
   return candidates.find(v => norm(v.lang) === norm(locale(lang)) && v.localService) ||
     candidates.find(v => v.localService) || candidates[0];
 }
@@ -27,8 +64,9 @@ export function voiceCapabilities(lang = 'en') {
     hosted: supportsHostedCapture(),
     recognition: globalThis.isSecureContext !== false && !!speechAPI(),
     realtime: !!(globalThis.isSecureContext && globalThis.RTCPeerConnection && globalThis.navigator?.mediaDevices?.getUserMedia),
-    synthesis: outputConfig?outputConfig.enabled&&!!outputConfig.scope&&canPlayHosted():!!(globalThis.speechSynthesis && globalThis.SpeechSynthesisUtterance),
-    voiceReady: outputConfig?outputConfig.enabled&&!!outputConfig.scope&&canPlayHosted():!!matchingVoice(lang)
+    outputProvider:hostedEligible()?'openai':'device',
+    synthesis: Boolean(hostedEligible()||(globalThis.speechSynthesis&&globalThis.SpeechSynthesisUtterance)),
+    voiceReady: Boolean(hostedEligible()||matchingVoice(lang,!!outputConfig))
   };
 }
 
@@ -72,15 +110,23 @@ function runUntilEvent(signal, waitMs, setup) {
 
 export function speak(text, lang = 'en', {signal} = {}) {
   return voiceOperation(signal, async op => {
-    if(outputConfig){
-      const language=languageCode(lang);
-      if(!outputConfig.enabled)throw new Error(speechSetupMessage(language));
-      return playHostedText(text,language,outputConfig.scope,op.signal);
+    const language=languageCode(lang),localOnly=Boolean(outputConfig);
+    let content=String(text||'').trim(),providerError;
+    if(!content)throw new Error('There is no text to play.');
+    if(hostedEligible()){
+      showOutputSource(language,false);
+      try{return await playHostedText(content,language,outputConfig.scope,op.signal)}
+      catch(error){
+        if(op.signal.aborted||error.name==='AbortError'||!error.fallbackText)throw error;
+        holdProvider(outputConfig.scope);
+        // A long report may have already played earlier hosted chunks.
+        content=error.fallbackText;providerError=error;
+      }
     }
-    const synth = globalThis.speechSynthesis;
-    if (!voiceCapabilities(lang).synthesis) throw new Error('Spoken playback is unavailable on this device. The transcript is shown.');
-    const content = String(text || '').trim();
-    if (!content) throw new Error('There is no text to play.');
+    const synth=globalThis.speechSynthesis;
+    if(!synth||!globalThis.SpeechSynthesisUtterance){
+      throw new Error(providerError?.message||(localOnly?sourceText[language].unavailable:'Spoken playback is unavailable on this device. The transcript is shown.'));
+    }
     if (!synth.getVoices().length) {
       await runUntilEvent(op.signal, 1800, (end, cleanup) => {
         const loaded = () => end(null);
@@ -90,8 +136,10 @@ export function speak(text, lang = 'en', {signal} = {}) {
         cleanup(() => clearTimeout(timeout));
       });
     }
-    const voice = matchingVoice(lang);
+    const voice = matchingVoice(lang,localOnly);
+    if(!voice && localOnly)throw new Error(sourceText[language].unavailable);
     if (!voice) throw new Error('No ' + languageName(lang) + ' voice is installed. Read the transcript or install a matching system voice.');
+    if(localOnly)showOutputSource(language,true);
     // Short utterances also work around browsers stopping long utterances.
     const chunks = content.match(/.{1,180}(?:\s+|$)|.{1,180}/gs) || [content];
     for (const chunk of chunks) {

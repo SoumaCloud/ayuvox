@@ -19,13 +19,13 @@ The workspace brings inventory, consented medication enquiries and clinician dis
 3. Open the patient demo from Smira's record. Grant monitoring consent. Return as doctor to approve the proposed plan. Back in Smira's dashboard, enter her reading, complete the approved questions and inspect her weekly report. In Supabase mode each person signs in with their own account. A doctor can issue a one-use activation code that links an unassigned authenticated patient to precisely one record.
 4. Switch to the support team to see the synthetic stockroom. Add an item, receive or issue stock, set the reorder level and inspect the movement log. Programme staff have no access to the patient lab chart.
 
-### Voice input and phone access
+### Voice and phone access
 
-Tap **Talk with Wispr Flow** to focus the command field. On Mac, hold your configured Flow shortcut, speak and release. On iPhone use the Flow keyboard. On Android use Flow's Bubble. Review the inserted words and tap Continue. Check-ins, guided patient intake and care-team replies use the same Flow insertion path. Manual correction remains available.
+The single voice button at the bottom starts an in-app listening turn. Choose English, Hindi or Bengali and speak after the listening indicator appears. Navigation opens the requested view and replies aloud. Care plans and patient answers remain editable and require confirmation before saving. Use a supported microphone-enabled browser such as Chrome or Safari on HTTPS or localhost.
 
-Spoken replies use OpenAI when the server-only OPENAI_API_KEY and synthetic demo speech flag are configured. The interface asks permission to send reply text and labels the audio as AI-generated. This private deployment currently needs its OpenAI key configured before audio can play.
+OpenAI supplies spoken replies when API credit is available. If the provider is unavailable, Ayuvox uses a matching installed device voice and labels the source. A language without an available device voice keeps the reply text visible. The app requires a tap to listen and stops recording on cancellation or when leaving the page.
 
-The app can be added to the phone home screen through Safari Share or Chrome's menu. Discussion and appointment requests are recorded inside the app. External telephone calls require the separately configured provider.
+The app can be added to the phone home screen through Safari Share or Chrome's menu. Discussion and appointment requests are recorded inside the app. External telephone calls require the separately configured provider. All prototype patient records remain synthetic.
 
 ## Run on your Mac
 
@@ -37,7 +37,7 @@ npm start
 
 Open **http://127.0.0.1:4173**. Local startup and the unit suite use only Node built-ins. Edits persist in `.runtime/workspace.sqlite` and role switches keep the same clinic. Your demo cookie lasts seven days. Use a separate browser profile to start another demo. Never enter real patient details.
 
-Focus the clinician command field and hold your configured Wispr Flow shortcut. For patient speech, use a microphone-enabled browser on localhost or HTTPS. The app offers English, Hindi and Bengali question sets. Recognition and playback depend on browser support, microphone permission and installed voices. You can review every transcript before submitting it.
+Tap the centre voice button in a microphone-enabled browser on localhost or HTTPS. The app offers English, Hindi and Bengali question sets. Recognition and playback depend on browser support, microphone permission and installed voices. You can review every transcript before submitting it.
 
 ## Two-minute walkthrough
 

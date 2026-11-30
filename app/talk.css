@@ -42,3 +42,13 @@ dialog.talk-sheet {
 .talk-audio-tools {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#5b5968;font-size:13px}
 .talk-audio-tools label {display:inline-flex;align-items:center;min-height:40px;gap:7px;cursor:pointer}
 .talk-audio-tools input {width:17px;height:17px;accent-color:#2c2e4a}
+
+dialog.talk-sheet{border:1px solid #e4dbdf;border-radius:27px;background:#fcfaf9;box-shadow:0 25px 100px #38283d33}
+.talk-sheet::backdrop{background:#443b4847;backdrop-filter:blur(9px)}
+.talk-stage{padding:30px 0 15px;gap:20px}
+.talk-record{width:96px;height:96px;background:radial-gradient(circle at 28% 20%,#d7a9b5,#97758c 46%,#51425e 85%);box-shadow:0 0 0 10px #eee7ed;border:1px solid #ffffff80}
+.talk-heading h2{font-family:var(--sans);font-size:21px;letter-spacing:-.7px}
+.talk-sheet[data-phase=listening] .talk-record{animation:talk-listening 1.7s ease-in-out infinite}
+.talk-submit{background:#473342}
+#talk-status{font-size:20px;font-weight:450;letter-spacing:-.5px}
+@media(prefers-reduced-motion:reduce){.talk-sheet[data-phase=listening] .talk-record{animation:none}}

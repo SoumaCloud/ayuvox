@@ -1,13 +1,13 @@
-import {focusFlow,flowWords} from './input-method.mjs';
+import {inputLabels,inputOptions} from './input-method.mjs';
 import {clinicalRecord,labs} from './records.mjs';
 import {persistDraft} from './drafts.mjs';
 import {appState as s,h,icon,btn,box,kv,list,date,lang,tag,heading,activeProtocol,modal,empty,fail} from './ui.mjs';
-import {questionFor,speak,stopVoice} from '/voice/browser.mjs';
+import {questionFor,speak,listen,stopVoice,finishListening,voiceCapabilities} from '/voice/browser.mjs';
 import {historyRows} from './doctor.mjs';
 const words={
  en:{start:'Begin check-in',hello:'Your care',about:'Daily voice check-in',desc:'Speak with the Ayuvox AI assistant about the questions your clinician approved.',privacy:'Use only fictional answers in this demo.',voice:'Speak answer',finish:'Finish recording',play:'Hear question',next:'Save and continue',done:'Review answers',save:'Submit check-in',edit:'Review your answer or type here',consent:'I agree to process my speech for this check-in.',record:'Listening…',review:'Review your answers',q:'Question',cons:'Consent required to start.',history:'Check-in history',intro:'Before you begin',check:'Start conversation',synthetic:'Synthetic patient',skip:'Skip this question'},
  hi:{start:'चेक-इन शुरू करें',hello:'आपकी देखभाल',about:'दैनिक वॉइस चेक-इन',desc:'अपने डॉक्टर के चुने हुए सवालों के लिए आयुवॉक्स एआई सहायक से बात करें।',privacy:'इस डेमो में केवल काल्पनिक उत्तर दें।',voice:'जवाब बोलें',finish:'रिकॉर्डिंग पूरी करें',play:'सवाल सुनें',next:'सहेजें और आगे बढ़ें',done:'उत्तर देखें',save:'चेक-इन जमा करें',edit:'अपना जवाब जाँचें या यहाँ लिखें',consent:'मैं इस चेक-इन के लिए अपनी आवाज़ के प्रसंस्करण की अनुमति देता/देती हूँ।',record:'सुन रहा है…',review:'अपने उत्तर जाँचें',q:'सवाल',cons:'शुरू करने के लिए सहमति आवश्यक है।',history:'पिछले चेक-इन',intro:'शुरू करने से पहले',check:'बातचीत शुरू करें',synthetic:'काल्पनिक रोगी',skip:'सवाल छोड़ें'},
- bn:{start:'চেক-ইন শুরু করুন',hello:'আপনার যত্ন',about:'দৈনিক ভয়েস চেক-ইন',desc:'আপনার চিকিৎসকের অনুমোদিত প্রশ্ন নিয়ে আয়ুভক্স এআই সহকারীর সঙ্গে কথা বলুন।',privacy:'এই ডেমোতে শুধুমাত্র কাল্পনিক উত্তর দিন।',voice:'কথা বলে উত্তর দিন',finish:'রেকর্ডিং শেষ করুন',play:'প্রশ্ন শুনুন',next:'সংরক্ষণ করে এগিয়ে যান',done:'উত্তর দেখুন',save:'চেক-ইন জমা দিন',edit:'উত্তর যাচাই করুন বা এখানে লিখুন',consent:'এই চেক-ইনের জন্য আমার কথা প্রক্রিয়া করার অনুমতি দিচ্ছি।',record:'শুনছি…',review:'আপনার উত্তর যাচাই করুন',q:'প্রশ্ন',cons:'শুরু করতে সম্মতি প্রয়োজন।',history:'আগের চেক-ইন',intro:'শুরু করার আগে',check:'কথোপকথন শুরু করুন',synthetic:'কাল্পনিক রোগী',skip:'এই প্রশ্নটি এড়িয়ে যান'}
+ bn:{start:'চেক-ইন শুরু করুন',hello:'আপনার যত্ন',about:'দৈনিক ভয়েস চেক-ইন',desc:'আপনার চিকিৎসকের অনুমোদিত প্রশ্ন নিয়ে আয়ুভক্স এআই সহকারীর সঙ্গে কথা বলুন।',privacy:'এই কাল্পনিক নথিতে কাল্পনিক উত্তর দিন।',voice:'কথা বলে উত্তর দিন',finish:'রেকর্ডিং শেষ করুন',play:'প্রশ্ন শুনুন',next:'সংরক্ষণ করে এগিয়ে যান',done:'উত্তর দেখুন',save:'চেক-ইন জমা দিন',edit:'উত্তর যাচাই করুন বা এখানে লিখুন',consent:'এই চেক-ইনের জন্য আমার কথা প্রক্রিয়া করার অনুমতি দিচ্ছি।',record:'শুনছি…',review:'আপনার উত্তর যাচাই করুন',q:'প্রশ্ন',cons:'শুরু করতে সম্মতি প্রয়োজন।',history:'আগের চেক-ইন',intro:'শুরু করার আগে',check:'কথোপকথন শুরু করুন',synthetic:'কাল্পনিক রোগী',skip:'এই প্রশ্নটি এড়িয়ে যান'}
 };
 export let chosen='en';
 export function nextDue(plan){if(!plan.nextCheckInAt)return 'No upcoming check-in';return new Date(plan.nextCheckInAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' IST'+(plan.checkInStatus?' · '+plan.checkInStatus:'')}
@@ -28,38 +28,25 @@ export function patientHome(){
   `<section class="patient-voice" lang="${chosen}"><span class="audio-symbol">${icon('wave',22)}</span><h2>${w().about}</h2>
     <p>${w().desc}</p>
     ${plan&&p.consent.monitoring?btn(s.checkin?labels.draft:w().start,'patientstart','','button','arrow')+(s.checkin?btn('Discard draft','discardDraft','','textbtn'):''):'<p class="aside-note">Ask your clinician to activate your care plan.</p>'}</section>`+
-  box(labels.plan,clinicalRecord(p)+(plan?kv(labels.next,nextDue(plan))+kv(labels.language,lang(plan.language)):empty('No active check-in plan yet.'))+kv('Contact','Wispr Flow in the app'),btn('Consent settings','nav','Consent','textbtn'))+labs(p)+
+  box(labels.plan,clinicalRecord(p)+(plan?kv(labels.next,nextDue(plan))+kv(labels.language,lang(plan.language)):empty('No active check-in plan yet.'))+kv('Contact',s.session.telephoneEligible?'Browser · Optional English test calls':'Browser check-ins · Telephone unavailable'),btn('Consent settings','nav','Consent','textbtn'))+labs(p)+
   box(labels.history,historyRows(history.slice(0,3))+(history.length>3?`<details class="older-history"><summary>${labels.more}</summary>${historyRows(history.slice(3))}</details>`:''));
 }
-export function consentPage(){const p=s.data.patients[0];if(!p)return empty('Patient account unavailable.');return heading('Consent settings','Control how this synthetic patient participates.')+box('Your permissions',`<form id="consentform"><p><label class="checklabel"><input type="checkbox" id="monitoring" ${p.consent.monitoring?'checked':''}> Allow clinician-approved monitoring</label></p><p><label class="checklabel"><input type="checkbox" id="sharing" ${p.consent.sharing?'checked':''}> Allow my doctor to share selected case evidence with the support programme</label></p><p class="context">Withdrawing monitoring pauses your active agent. Withdrawing sharing returns open programme cases to the clinician.</p><button class="button">Save consent</button></form>`)+box('Contact options',`<p>Use Wispr Flow to dictate in the check-in field.</p>${s.session.telephoneEligible?btn('Telephone preferences','phonePrefs','','linebtn','phone'):''}`)}
-export function startIntro(){
- const flow=flowWords(chosen);
- modal(w().intro,`<p lang="${chosen}">${w().desc} ${w().privacy}</p><p>${h(flow.hint)}</p>
- <label class="checklabel"><input id="voiceConsent" type="checkbox"> ${h(flow.consent)}</label>
- <div class="dialog-actions">${btn(w().check,'startsession','','button','arrow')}</div>`);
+export function consentPage(){const p=s.data.patients[0];if(!p)return empty('Patient account unavailable.');return heading('Consent settings','Control how this synthetic patient participates.')+box('Your permissions',`<form id="consentform"><p><label class="checklabel"><input type="checkbox" id="monitoring" ${p.consent.monitoring?'checked':''}> Allow clinician-approved monitoring</label></p><p><label class="checklabel"><input type="checkbox" id="sharing" ${p.consent.sharing?'checked':''}> Allow my doctor to share selected case evidence with the support programme</label></p><p class="context">Withdrawing monitoring pauses your active agent. Withdrawing sharing returns open programme cases to the clinician.</p><button class="button">Save consent</button></form>`)+box('Contact options',`<p>Check in by voice in this browser.</p>${s.session.telephoneEligible?btn('Telephone preferences','phonePrefs','','linebtn','phone'):empty('Telephone check-ins are unavailable for this account.')}`)}
+export function startIntro(preferBrowser=false){
+ const labels=inputLabels(chosen);
+ modal(w().intro,`<p lang="${chosen}">${w().desc} ${w().privacy}</p>
+ <input type="hidden" id="checkinProvider" value="browser">
+ <p class="context">${h(labels.notice)}</p><label class="checklabel"><input id="voiceConsent" type="checkbox"> ${h(w().consent)}</label>
+ <div class="dialog-actions">${btn(w().check,'startsession','','button','mic')}</div>`);
+ document.getElementById('checkinProvider').addEventListener('change',()=>{document.getElementById('voiceConsent').checked=false});
 }
 function questionLabel(q){return questionFor(q.topic,chosen)||q.text}
-export function newCheckin(){
- if(!document.querySelector('#voiceConsent')?.checked)throw new Error(w().cons);
- const p=s.data.patients[0],plan=activeProtocol(p.id);if(!plan)throw new Error('No active plan.');
- if(!s.checkin)s.checkin={position:0,plan,answers:{},language:chosen,patientId:p.id,review:false};
- s.checkin.restored=false;renderQuestion();
- void playQuestion().catch(e=>{if(e.name!=='AbortError')fail(e.message)});
-}
-export function renderQuestion(){
- const c=s.checkin;if(!c)return;persistDraft(s.session,c);
- if(c.review){
-   modal(w().review,`<div lang="${chosen}">${c.plan.questions.map((q,i)=>`<div class="entry"><span class="tiny">${h(questionLabel(q))}</span><p>${h(c.answers[i]||'—')}</p>${btn(w().edit,'editAnswer',i,'textbtn')}</div>`).join('')}<div class="dialog-actions">${btn(w().save,'submitVisit','','button','check')}</div></div>`);
-   return;
- }
- const q=c.plan.questions[c.position],flow=flowWords(chosen);
- modal(w().about,`<div lang="${chosen}"><div class="kicker">${h(w().q)} ${c.position+1} / ${c.plan.questions.length}</div><h3>${h(questionLabel(q))}</h3>
- <div class="row">${btn(w().play,'playQ','','linebtn','headphones')}${btn(flow.focus,'focusAnswer','','linebtn','mic')}</div>
- <label class="fieldlabel">${h(flow.answer)}<textarea id="answer" aria-describedby="answerHelp" maxlength="1600" class="field">${h(c.answers[c.position]||'')}</textarea></label>
- <p id="answerHelp" class="tiny">${h(flow.hint)}</p><div class="dialog-actions">${btn(w().skip,'skipQuestion','','textbtn')}${btn(c.position===c.plan.questions.length-1?w().done:w().next,'nextQuestion','','button','arrow')}</div></div>`);
- focusFlow(document.querySelector('#answer'));
-}
-export function focusAnswer(){stopVoice();focusFlow(document.querySelector('#answer'));}
+export function newCheckin(){if(!document.querySelector('#voiceConsent')?.checked)throw new Error(w().cons);const p=s.data.patients[0],plan=activeProtocol(p.id);if(!plan)throw new Error('No active plan.');if(!s.checkin)s.checkin={position:0,plan,answers:{},language:chosen,patientId:p.id,listening:false,review:false};s.checkin.provider=document.getElementById('checkinProvider')?.value||'browser';s.checkin.captureConsent=true;s.checkin.restored=false;renderQuestion();void playQuestion().catch(e=>{if(e.name!=='AbortError')fail(e.message)})}
+export function renderQuestion(){const c=s.checkin;if(!c)return;persistDraft(s.session,c);const q=c.plan.questions[c.position];if(c.review){modal(w().review,`<div lang="${chosen}">${c.plan.questions.map((q,i)=>`<div class="entry"><span class="tiny">${h(questionLabel(q))}</span><p>${h(c.answers[i]||'—')}</p>${btn(w().edit,'editAnswer',i,'textbtn')}</div>`).join('')}<div class="dialog-actions">${btn(w().save,'submitVisit','','button','check')}</div></div>`);return}const cap=voiceCapabilities(chosen),enabled=c.provider==='hosted'?cap.hosted:c.provider==='realtime'?cap.realtime:cap.recognition;modal(w().about,`<div lang="${chosen}"><div class="kicker">${h(w().q)} ${c.position+1} / ${c.plan.questions.length}</div><h3>${h(questionLabel(q))}</h3><div class="row">${btn(w().play,'playQ','','linebtn','headphones')}${btn(w().voice,'listen','','button','mic').replace('type="button"',enabled?'type="button"':'disabled type="button"')}</div><p id="voiceStatus" class="tiny" role="status">${enabled?'':'Speech input unavailable. Type below.'}</p><label class="fieldlabel">${w().edit}<textarea id="answer" maxlength="1600" class="field">${h(c.answers[c.position]||'')}</textarea></label><div class="dialog-actions">${btn(w().skip,'skipQuestion','','textbtn')}${btn(c.position===c.plan.questions.length-1?w().done:w().next,'nextQuestion','','button','arrow')}</div></div>`);document.getElementById('changeProvider')?.addEventListener('click',()=>{stopVoice();startIntro(true)})}
 export function playQuestion(){const c=s.checkin;return c&&!c.review?speak(questionLabel(c.plan.questions[c.position]),chosen):Promise.resolve()}
+export async function hearAnswer(){const c=s.checkin;if(!c||c.listening)return;const i=c.position,el=document.querySelector('#answer'),status=document.querySelector('#voiceStatus'),button=document.querySelector('[data-act="listen"]');c.listening=true;
+ const current=()=>s.checkin===c&&c.position===i&&el.isConnected;
+ try{status.textContent='Connecting…';button.disabled=true;const result=await listen(chosen,{provider:c.provider||'browser',consent:c.captureConsent===true,onProcessing(){if(current()){status.textContent=inputLabels(chosen).processing;button.disabled=true}},onReady(){if(current()){status.textContent=w().record;button.disabled=false;button.dataset.act='finish';button.textContent=w().finish}},onInterim(str){if(current())status.textContent=str}});if(current()){el.value=result;c.answers[i]=result;persistDraft(s.session,c);status.textContent=w().edit}}finally{c.listening=false;if(current()){button.disabled=false;button.dataset.act='listen';button.innerHTML=icon('mic',16)+w().voice}}}
 export function nextQuestion(skip=false){const c=s.checkin;if(!c)return;const answer=document.querySelector('#answer').value.trim();if(!skip&&!answer)throw new Error(w().edit);if(skip)delete c.answers[c.position];else c.answers[c.position]=answer;stopVoice();if(c.position+1===c.plan.questions.length)c.review=true;else c.position++;renderQuestion();if(!c.review)void playQuestion().catch(e=>{if(e.name!=='AbortError')fail(e.message)})}
 export function visitAction(){const c=s.checkin;const turns=c.plan.questions.flatMap((q,i)=>c.answers[i]?[{question:q.text,answer:c.answers[i]}]:[]);if(!turns.length)throw new Error('Answer at least one question before submitting.');return {type:'conversation',patientId:c.patientId,protocolId:c.plan.id,language:c.language,turns}}
+export {finishListening};

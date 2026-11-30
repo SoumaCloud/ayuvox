@@ -1,9 +1,9 @@
 // Send only the current synthetic text after the listener opts in. Audio stays in memory.
 const grants=new Set();
 const labels={
- en:{title:'Enable AI-generated voice?',description:'Ayuvox will send the text of the synthetic reports, questions, and replies you listen to in this workspace to OpenAI. The voice you hear is AI-generated. Your choice applies to this tab.',allow:'Allow voice playback',cancel:'Use text',play:'Play audio',resume:'Tap Play to hear this AI-generated response.',setup:'OpenAI voice playback is not configured. You can read the response on screen.',unavailable:'Audio playback is unavailable in this browser. You can read the text on screen.',failed:'The spoken response could not be loaded. Please try again.'},
- hi:{title:'एआई द्वारा बनाई आवाज़ चालू करें?',description:'इस कार्यक्षेत्र में आप जो काल्पनिक रिपोर्ट, सवाल और जवाब सुनेंगे, उनका पाठ आयुवॉक्स OpenAI को भेजेगा। आवाज़ एआई द्वारा बनाई जाती है। यह अनुमति इसी टैब के लिए है।',allow:'आवाज़ चलाने की अनुमति दें',cancel:'पाठ पढ़ें',play:'आवाज़ चलाएँ',resume:'एआई द्वारा बनाया जवाब सुनने के लिए टैप करें।',setup:'OpenAI आवाज़ सेवा कॉन्फ़िगर नहीं है। आप स्क्रीन पर जवाब पढ़ सकते हैं।',unavailable:'इस ब्राउज़र में ऑडियो चलाना उपलब्ध नहीं है। आप स्क्रीन पर पाठ पढ़ सकते हैं।',failed:'जवाब की आवाज़ लोड नहीं हुई। फिर कोशिश करें।'},
- bn:{title:'এআই-তৈরি কণ্ঠস্বর চালু করবেন?',description:'এই কর্মক্ষেত্রে যে কাল্পনিক রিপোর্ট, প্রশ্ন ও উত্তর শুনবেন, সেগুলির পাঠ্য আয়ুভক্স OpenAI-কে পাঠাবে। কণ্ঠস্বরটি এআই দিয়ে তৈরি। এই অনুমতি শুধু এই ট্যাবে প্রযোজ্য।',allow:'কণ্ঠস্বর চালানোর অনুমতি দিন',cancel:'লেখা পড়ুন',play:'অডিও চালান',resume:'এআই-তৈরি উত্তর শুনতে অডিও চালান।',setup:'OpenAI কণ্ঠস্বর পরিষেবা কনফিগার করা নেই। স্ক্রিনে উত্তরটি পড়তে পারেন।',unavailable:'এই ব্রাউজারে অডিও চালানো যাচ্ছে না। স্ক্রিনে লেখাটি পড়তে পারেন।',failed:'উত্তরের অডিও লোড করা যায়নি। আবার চেষ্টা করুন।'}
+ en:{title:'Enable AI-generated voice?',description:'Ayuvox will send the text of the synthetic reports, questions, and replies you listen to in this workspace to OpenAI. The voice you hear is AI-generated. If OpenAI is unavailable, Ayuvox can read the reply using an installed device voice. Your choice applies to this tab.',allow:'Allow voice playback',cancel:'Use text',play:'Play audio',resume:'Tap Play to hear this AI-generated response.',setup:'OpenAI voice playback is not configured. You can read the response on screen.',unavailable:'Audio playback is unavailable in this browser. You can read the text on screen.',failed:'The spoken response could not be loaded. Please try again.'},
+ hi:{title:'एआई द्वारा बनाई आवाज़ चालू करें?',description:'इस कार्यक्षेत्र में आप जो काल्पनिक रिपोर्ट, सवाल और जवाब सुनेंगे, उनका पाठ आयुवॉक्स OpenAI को भेजेगा। आवाज़ एआई द्वारा बनाई जाती है। OpenAI उपलब्ध न हो तो डिवाइस की स्थापित आवाज़ जवाब पढ़ सकती है। यह अनुमति इसी टैब के लिए है।',allow:'आवाज़ चलाने की अनुमति दें',cancel:'पाठ पढ़ें',play:'आवाज़ चलाएँ',resume:'एआई द्वारा बनाया जवाब सुनने के लिए टैप करें।',setup:'OpenAI आवाज़ सेवा कॉन्फ़िगर नहीं है। आप स्क्रीन पर जवाब पढ़ सकते हैं।',unavailable:'इस ब्राउज़र में ऑडियो चलाना उपलब्ध नहीं है। आप स्क्रीन पर पाठ पढ़ सकते हैं।',failed:'जवाब की आवाज़ लोड नहीं हुई। फिर कोशिश करें।'},
+ bn:{title:'এআই-তৈরি কণ্ঠস্বর চালু করবেন?',description:'এই কর্মক্ষেত্রে যে কাল্পনিক রিপোর্ট, প্রশ্ন ও উত্তর শুনবেন, সেগুলির পাঠ্য আয়ুভক্স OpenAI-কে পাঠাবে। কণ্ঠস্বরটি এআই দিয়ে তৈরি। OpenAI অনুপলব্ধ হলে ডিভাইসে ইনস্টল করা কণ্ঠস্বর উত্তরটি পড়তে পারে। এই অনুমতি শুধু এই ট্যাবে প্রযোজ্য।',allow:'কণ্ঠস্বর চালানোর অনুমতি দিন',cancel:'লেখা পড়ুন',play:'অডিও চালান',resume:'এআই-তৈরি উত্তর শুনতে অডিও চালান।',setup:'OpenAI কণ্ঠস্বর পরিষেবা কনফিগার করা নেই। স্ক্রিনে উত্তরটি পড়তে পারেন।',unavailable:'এই ব্রাউজারে অডিও চালানো যাচ্ছে না। স্ক্রিনে লেখাটি পড়তে পারেন।',failed:'উত্তরের অডিও লোড করা যায়নি। আবার চেষ্টা করুন।'}
 };
 const abortError=()=>new DOMException('Playback stopped.','AbortError');
 export const speechSetupMessage=lang=>(labels[lang]||labels.en).setup;
@@ -62,7 +62,11 @@ async function fetchAudio(text,language,signal,copy){
  const timer=setTimeout(()=>{timedOut=true;controller.abort()},45000);
  try{
   const res=await fetch('/api/voice/speak',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json',Accept:'audio/mpeg'},body:JSON.stringify({text,language,consent:true}),signal:controller.signal});
-  if(!res.ok){const e=await res.json().catch(()=>({}));throw new Error(typeof e.error==='string'?e.error:copy.failed)}
+  if(!res.ok){
+   const e=await res.json().catch(()=>({}));
+   const error=new Error(typeof e.error==='string'?e.error:copy.failed);
+   error.httpStatus=res.status;throw error;
+  }
   if(!/^audio\/(?:mpeg|mp3)(?:;|$)/i.test(res.headers.get('content-type')||''))throw new Error(copy.failed);
   const blob=await res.blob();if(!blob.size)throw new Error(copy.failed);
   if(signal.aborted)throw abortError();
@@ -105,9 +109,18 @@ export async function playHostedText(text,language,scope,signal){
  if(!chunks.length)throw new Error('There is no text to play.');
  if(!hasGrant(scope)){await ask(copy,language,signal);if(signal.aborted)throw abortError();remember(scope)}
  const audio=new Audio();
- for(const chunk of chunks){
+ for(let i=0;i<chunks.length;i++){
   if(signal.aborted)throw abortError();
-  const blob=await fetchAudio(chunk,language,signal,copy);
-  await playAudio(audio,blob,language,signal,copy);
+  try{
+   const blob=await fetchAudio(chunks[i],language,signal,copy);
+   await playAudio(audio,blob,language,signal,copy);
+  }catch(error){
+   if(signal.aborted||error.name==='AbortError')throw abortError();
+   const status=error.httpStatus;
+   if(!status || status>=500 || [402,408,429].includes(status)){
+    error.fallbackText=chunks.slice(i).join(' ');
+   }
+   throw error;
+  }
  }
 }

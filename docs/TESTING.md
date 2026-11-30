@@ -4,7 +4,7 @@ Run these commands from the application directory on Node 22.16 or newer. Use on
 
 ## Automated workflow checks
 
-`npm test` passed 68 of 68 tests on Node 24.12.0. The suite runs the same domain modules and HTTP request handler that the app serves. It also tests the browser voice adapter with simulated microphones, recognizers and provider responses.
+`npm test` passed 90 of 90 tests on Node 24.12.0. The suite runs the same domain modules and HTTP request handler that the app serves. It also tests the browser voice adapter with simulated microphones, recognizers and provider responses.
 
 - The doctor compiles a spoken-style instruction, reviews and approves its Bengali monitoring configuration, then approves a change to its scheduled time. Unapproved drafts remain inaccessible to the patient.
 - The patient submits a Bengali answer. Both briefings reference the original evidence, including the conversation and protocol version. The support programme receives a case only after clinician assignment with patient consent.
@@ -75,3 +75,7 @@ The two mobile metadata tests passed. The built Worker also served its app entry
 4. Open the individual weekly report, listen, and follow one evidence link. Open the portfolio briefing and verify that it uses only the clinician's assigned patients.
 
 Physical microphone accuracy, actual Wispr dictation, audible playback, regional voice availability and provider latency require device testing. The optional telephone adapter was exercised with signed provider fixtures, including scheduled dispatch reservation, confirmation, refusal and withdrawal. Physical telephone delivery and external pharmaceutical submission were not tested.
+
+## Unified voice and care layout
+
+The central voice control reached the browser listening state in the local screen check. DOM walkthroughs use simulated recognition and synthesis to verify voice navigation, reviewed patient answers, intake in three languages and medication requests. These do not measure real-room recognition accuracy. A provider-outage regression confirms that matching installed speech is used after a failed OpenAI playback request and suppresses repeated attempts for ten minutes. The interface identifies device voice. OpenAI API credit was exhausted at the last real provider check.

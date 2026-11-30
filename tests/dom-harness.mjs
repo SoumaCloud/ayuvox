@@ -94,7 +94,7 @@ async function cancelPartialCommand(){
   await until('recording stopped after cancel',()=>!select(sheet)&&recognition.stopped);
   late({results:[{0:{transcript:'Open patients'},length:1,isFinal:true}]});
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(text('h1'),'Hello, Doctor');
+  assert.match(text('h1'),/Hello, (Dr Sanmay|Doctor)/);
 }
 
 async function talk(command,{osInsertion=false}={}){
@@ -131,7 +131,7 @@ async function talk(command,{osInsertion=false}={}){
 export async function launch(){
   enableRecognition(true);
   await import(new URL('app/main.mjs',base));
-  await until('clinician greeting',()=>text('h1')==='Hello, Doctor');
+  await until('clinician greeting',()=>/Hello, (Dr Sanmay|Doctor)/.test(text('h1')));
 }
 export function teardown(){db.close();win.close();}
 export {win,recognition,select,text,until,click,role,sheet,spoken,talk,requests,cancelPartialCommand};
