@@ -12,6 +12,7 @@ The service checks the current Supabase user and membership for every authentica
 | POST /api/logout | End session |
 | GET /api/workspace | Authorized patients, protocols, check-ins, observations, cases and briefings |
 | POST /api/action | Validated domain action. Returns a fresh projection after atomic revision check. Optional Idempotency-Key suppresses duplicate submissions within the bounded receipt log. |
+| POST /api/assistant | One conversational turn: `text`, `language`, optional selected `patientId`, and a `requestId`. Returns the reply, task state, navigation and a fresh projection. A repeated `requestId` replays the stored outcome without executing again. |
 | POST /api/voice/session | Mint a short-lived transcription-only token for an authorized and consenting patient |
 
 Mutations require JSON. Same-site, HTTP-only cookies and origin checks protect browser requests. Domain actions perform a second permission check independently of navigation. The engine validates approved questions and version, preserves exact answers and links every review item to its source. Safety and access signals create review items when the patient submits a confirmed check-in. Routing is deterministic and language coverage is bounded. The clinician decides which medication-related item to share. Revoke sharing to remove programme access. Only the patient can verify a proposed outcome.
@@ -32,7 +33,13 @@ A patient's stock enquiry is limited to a medicine on their saved list and requi
 
 Demo clinics add Sunita Devi as a separate Hindi-speaking synthetic patient. The sample invitation from Dr Ramesh is labelled synthetic and linked to Sunita's assigned case. Existing demo patient identities remain intact.
 
-## Interpreting spoken care commands
+## Conversational task executor
+
+`server/assistant.mjs` sits between transcription and execution. A deterministic interpreter (English, Hindi, Bengali and mixed speech) extracts intents, slots and their source wording, corrections, pronouns and yes/no/cancel answers. Gemini is consulted only for utterances the rules cannot place. Each model value must quote words that occur in the transcript, otherwise it becomes a clarification. The pending task (fields, sources, uncertain details, original transcripts, what is being asked) is stored per user in the workspace aggregate and saved with the same revision check as other actions, with a bounded receipt log against retries.
+
+A task executes only after a full spoken read-back and an unchanged “yes”. It then calls the existing engine actions (`enroll` with a compiled plan, `compile` + `approve`, `saveClinicianNote`, `reading`, `discussionRequest`, `transition`), so role, consent, evidence and protocol checks are unchanged. A clinician may approve a monitoring plan before the patient consents (`approve` with `pendingConsent`); it activates only when that patient grants monitoring consent. Replies describe the persisted result, never an intended one. Navigation runs immediately and leaves any pending task in place. Telephone calls are never claimed: a call request is answered with the in-app check-in alternative.
+
+## Interpreting spoken care commands (earlier single-intent endpoint)
 
 The server accepts transcribed or manually entered text through `POST /api/voice/interpret`. The JSON body includes `text`, `language` (en, hi, or bn), an optional currently selected `patientId`, and up to four earlier clarification turns containing `text` and `question`. Role, authorized patient IDs and names come from the server's workspace projection. Only this small roster and the command context go to the selected model. Supplied client roles, rosters and operation parameters carry no authority.
 

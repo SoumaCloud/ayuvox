@@ -163,6 +163,7 @@ export function openTalk(context) {
   sheet.innerHTML=`<div class="talk-body">
     <header class="talk-heading"><h2 id="talk-title">Talk to Ayuvox</h2><button type="button" class="talk-close" data-talk="cancel" aria-label="Close">${icon('close',20)}</button></header>
     <div class="talk-tools"><strong>Ayuvox</strong><label class="talk-lang"><span id="talk-language-label"></span><select id="talk-language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option></select></label></div>
+    <ol class="talk-log" aria-label="Conversation"></ol>
     <p id="talk-question" class="aside-note" role="status" hidden></p>
     <div class="talk-voice-control"><button type="button" class="talk-record" data-talk="record" aria-label="Speak">${icon('mic',28)}</button><span id="talk-mic-label"></span></div><label class="talk-label" for="talk-input"></label><textarea id="talk-input" rows="3" maxlength="4000" aria-describedby="talk-method"></textarea>
     <p class="talk-note" id="talk-method"></p><p class="talk-examples"></p>
@@ -174,6 +175,12 @@ export function openTalk(context) {
   const input=el('#talk-input'), select=el('#talk-language'), status=el('#talk-status'), question=el('#talk-question');
   const proceed=el('[data-talk=continue]'), feedback=el('#talk-feedback'), continuous=el('#talk-continuous');
   const say=(en,hi,bn)=>({en,hi,bn})[lang];
+  const log=el('.talk-log');
+  // Visible history of what was heard and what Ayuvox replied (textContent only; transcripts are untrusted).
+  function drawLog(entries){
+    log.replaceChildren(...(entries||[]).slice(-6).flatMap(({transcript,reply})=>[['you',transcript],['ayuvox',reply]].filter(([,t])=>t).map(([who,t])=>{const li=document.createElement('li');li.className='talk-turn '+who;li.textContent=t;return li;})));
+    log.hidden=!log.children.length;log.lastElementChild?.scrollIntoView?.({block:'nearest'});
+  }
   const sync=()=>{proceed.disabled=!!pending || !!recording || !input.value.trim();};
   function update(){
     const w=flowWords(lang);
@@ -216,8 +223,8 @@ export function openTalk(context) {
   function onVisibility(){
     if(document.hidden){interrupt();status.textContent='';}
   }
-  async function readReply(text){
-    try{await speak(text,lang);}
+  async function readReply(text,spoken=lang){
+    try{await speak(text,spoken);}
     catch(error){if(!closed && error.name!=='AbortError')status.textContent=error.message;}
   }
   async function submit(){
@@ -239,6 +246,7 @@ export function openTalk(context) {
         const reply=String(intent.reply || intent.question || '').trim();
         if(!reply)throw new Error(say('Please rephrase your request.','कृपया अपनी बात फिर से कहें।','অনুরোধটি অন্যভাবে বলুন।'));
         history.push({role:'user',text},{role:'assistant',text:reply});
+        drawLog(intent.log||[...history].reduce((rows,h,i,all)=>h.role==='user'?[...rows,{transcript:h.text,reply:all[i+1]?.text}]:rows,[]));
         history.splice(0,Math.max(0,history.length-8));
         pending=null;
         sheet.removeAttribute('aria-busy');
@@ -248,7 +256,7 @@ export function openTalk(context) {
         status.textContent='';
         update();
         focusFlow(input);
-        if(feedback.checked)await readReply(reply);
+        if(feedback.checked)await readReply(reply,intent.language||lang);
         if(!closed&&continuous.checked&&!document.hidden)void record();
         return;
       }
@@ -301,6 +309,7 @@ export function openTalk(context) {
   window.addEventListener('pagehide',close,{once:true});
   document.addEventListener('visibilitychange',onVisibility);
   closeActive=close;
+  drawLog(context.log);
   update();
   sheet.showModal();
   if(context.voiceHosted)void record();else focusFlow(input);

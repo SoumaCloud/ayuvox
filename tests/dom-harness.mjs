@@ -114,11 +114,27 @@ async function talk(command){
   flowInsert(input,command);
   assert.ok(select(sheet),'review is required before continuing');
   await click(sheet+' [data-talk=continue]');
-  await until('command routed',()=>!select(sheet));
+  try{await until('command routed',()=>!select(sheet));}
+  catch(e){throw new Error('“'+command+'” left the conversation open: '+(text('#talk-question')||text('#talk-status')),{cause:e});}
   assert.equal(recognition,undefined,'browser recognition started');
   spoken++;
 }
 
+async function converse(...turns){
+  await click('[data-act=talk]');
+  await until('focused command field',()=>select('#talk-input'));
+  const more=select('#talk-continuous');
+  if(more.checked){more.checked=false;more.dispatchEvent(new win.Event('change',{bubbles:true}));}
+  const replies=[];
+  for(const words of turns){
+    const sent=requests.filter(r=>r.path==='/api/assistant').length;
+    flowInsert(select('#talk-input'),words);
+    await click(sheet+' [data-talk=continue]');
+    await until('assistant answered “'+words+'”',()=>requests.filter(r=>r.path==='/api/assistant').length>sent&&!select(sheet+'[aria-busy]'));
+    replies.push(select(sheet)?text('#talk-question'):'');
+  }
+  return replies;
+}
 export async function launch(){
   enableRecognition(true);
   await import(new URL('app/main.mjs',base));
@@ -133,7 +149,7 @@ export function teardown(){
     if(!directVoice)assert.ok(!requests.some(r=>r.path==='/api/voice/transcribe'||r.path==='/api/voice/session'),'speech-input provider requested');
   }finally{db.close();win.close();}
 }
-export {win,recognition,select,text,until,click,role,sheet,spoken,talk,requests,cancelPartialCommand,flowInsert};
+export {win,recognition,select,text,until,click,role,sheet,spoken,talk,converse,requests,cancelPartialCommand,flowInsert};
 
 // Device capture and speech responses are simulated; the app, reviewed saves and database remain real.
 export function configureDirectVoice(){

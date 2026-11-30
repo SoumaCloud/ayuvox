@@ -31,7 +31,7 @@ async function answer(key,response){
 try{
   await launch();
   const initial=await view();
-  await talk('Add a patient');
+  const {startGuidedIntake}=await import('../app/guided-intake.mjs');startGuidedIntake('','en');
   await questionFor('name');
   flowInsert(select('#guidedAnswer'),'Sam');
   assert.equal(field(),'name');

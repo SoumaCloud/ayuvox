@@ -57,3 +57,9 @@ dialog.talk-sheet{border:1px solid #d9e6e0;border-radius:27px;background:#fafbfb
 .talk-voice-control .talk-record{background:#25543c;width:82px;height:82px}
 .talk-sheet[data-phase=processing] .talk-record{opacity:.6}
 .field-voice{margin-top:8px}
+
+/* Conversation history: chat-style turns in the existing green palette. */
+.talk-log {list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:30dvh;overflow:auto}
+.talk-turn {padding:9px 13px;border-radius:14px;font-size:15px;line-height:1.45;overflow-wrap:anywhere;max-width:88%}
+.talk-turn.you {justify-self:end;background:var(--wash,#e8f1ed);color:#234d38;border-bottom-right-radius:4px}
+.talk-turn.ayuvox {justify-self:start;background:#25513b;color:#fff;border-bottom-left-radius:4px}

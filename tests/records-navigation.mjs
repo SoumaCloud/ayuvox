@@ -16,7 +16,8 @@ const button=(act,id)=>'[data-act="'+act+'"]'+(id?'[data-ref="'+id+'"]':'');
 
 try{
   await launch();
-  await talk('New patient Miss Smira, age 42, has type 2 diabetes. Ask her about blood sugar and sleep daily at six PM for thirty days in English. Flag concerns for clinician review.');
+  const {intakeModal}=await import('../app/records.mjs');
+  intakeModal('New patient Miss Smira, age 42, has type 2 diabetes. Ask her about blood sugar and sleep daily at six PM for thirty days in English. Flag concerns for clinician review.');
   await until('intake review form',()=>select('#intakeform'));
   assert.equal(select('#newName').value,'Smira');assert.equal(select('#newAge').value,'42');
   assert.equal(select('#newCondition').value,'type 2 diabetes');

@@ -57,8 +57,11 @@ function matchingVoice(lang,localOnly=false) {
   const voices = globalThis.speechSynthesis?.getVoices() || [];
   const norm = code => code.toLowerCase().replaceAll('_', '-');
   const candidates = voices.filter(v => norm(v.lang).split('-')[0] === languageCode(lang) && (!localOnly||v.localService===true));
-  return candidates.find(v => norm(v.lang) === norm(locale(lang)) && v.localService) ||
-    candidates.find(v => v.localService) || candidates[0];
+  // Prefer the natural-sounding Premium/Enhanced system voices when the device has them installed.
+  const quality = v => /premium/i.test(v.name) ? 2 : /enhanced|siri/i.test(v.name) ? 1 : 0;
+  const best = list => list.sort((a,b) => quality(b) - quality(a))[0];
+  return best(candidates.filter(v => norm(v.lang) === norm(locale(lang)) && v.localService)) ||
+    best(candidates.filter(v => v.localService)) || candidates[0];
 }
 
 export function voiceCapabilities(lang = 'en') {

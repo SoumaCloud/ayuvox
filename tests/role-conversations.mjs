@@ -1,6 +1,6 @@
 // Exercises real DOM controls and persisted requests, with reviewed Flow insertions supplied by the harness.
 import assert from 'node:assert/strict';
-import {launch,teardown,select,text,until,click,talk,role,requests,flowInsert} from './dom-harness.mjs';
+import {launch,teardown,select,text,until,click,talk,converse,role,requests,flowInsert} from './dom-harness.mjs';
 const workspace=async()=>(await fetch('/api/workspace')).json();
 const close=()=>click('dialog[open] [data-act=close]');
 try{
@@ -16,12 +16,11 @@ try{
   await click('[data-act=submitStockInquiry]');await until('inventory result',()=>text('dialog').includes('8 packs'));
   assert.equal((await workspace()).supportRequests.find(r=>r.kind==='stock').stockSnapshot.quantity,8);
   await close();
-  await talk('मुझे डॉक्टर से बात करनी है');
-  await until('draft message',()=>select('#supportNote'));
-  flowInsert(select('#supportNote'),'मुझे मुलाकात का समय चाहिए।');
-  await click('[data-act=sendDiscussion]');await until('appointment request',()=>text('dialog').includes('मुझे मुलाकात का समय चाहिए।'));
+  const [ask]=await converse('मुझे डॉक्टर से बात करनी है','मुझे मुलाकात का समय चाहिए।','हाँ');
+  assert.match(ask,/डॉक्टर को क्या बताऊँ/);
+  await until('appointment request',()=>!select('#ayuvox-talk'));
+  assert.ok((await workspace()).supportRequests.some(r=>r.topic==='मुझे मुलाकात का समय चाहिए।'));
   assert.equal((await workspace()).supportRequests.find(r=>r.direction==='patient_to_doctor').status,'requested');
-  await close();
   await role('pharma');assert.match(text('#roleGreeting'),/Dr Ramesh/);
   await talk('Discuss the medicine with Dr Ramesh');await until('invitation',()=>text('dialog').includes('Sample medicine D'));
   assert.doesNotMatch(text('dialog'),/मुझे मुलाकात का समय चाहिए/);
