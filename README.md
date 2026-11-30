@@ -23,7 +23,7 @@ The workspace brings inventory, consented medication enquiries and clinician dis
 
 The single voice button at the bottom starts an in-app listening turn. Choose English, Hindi or Bengali and speak after the listening indicator appears. Navigation opens the requested view and replies aloud. Care plans and patient answers remain editable and require confirmation before saving. Use a supported microphone-enabled browser such as Chrome or Safari on HTTPS or localhost.
 
-OpenAI supplies spoken replies when API credit is available. If the provider is unavailable, Ayuvox uses a matching installed device voice and labels the source. A language without an available device voice keeps the reply text visible. The app requires a tap to listen and stops recording on cancellation or when leaving the page.
+The configured speech provider supplies spoken replies. Gemini can handle recordings and spoken replies with a server-side GEMINI_API_KEY. If the provider is unavailable, Ayuvox uses a matching installed device voice and labels the source. A language without an available device voice keeps the reply text visible. The app requires a tap to listen and stops recording on cancellation or when leaving the page.
 
 The app can be added to the phone home screen through Safari Share or Chrome's menu. Discussion and appointment requests are recorded inside the app. External telephone calls require the separately configured provider. All prototype patient records remain synthetic.
 
@@ -52,7 +52,7 @@ The seeded thirty-day journey is labeled synthetic and includes a previous resol
 
 Apply all SQL files in `supabase/migrations/` in numeric order (001–003) to your dedicated synthetic project. Create three synthetic email/password accounts and grant their clinic memberships as shown in [Database setup](docs/DATABASE.md). Copy `.env.example` to `.env` and set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` on the server. Restart the app. All three roles then use Supabase Auth and PostgreSQL, with email sign-in replacing the demo switcher. Missing configuration fails closed if any of the three settings is present. Supabase sign-in lasts for the access token's lifetime and then requires another sign-in.
 
-The optional transcription provider also requires `OPENAI_API_KEY` on the server. The app restricts token creation to an authenticated patient with an active protocol and monitoring consent. Never put a privileged key in browser code or commit a secrets file. Use the hosting provider's secret settings when deploying.
+The optional OpenAI transcription provider requires `OPENAI_API_KEY` on the server. Set `GEMINI_API_KEY` and `AYUVOX_VOICE_PROVIDER=gemini` to use Gemini for recorded input and spoken output. The app restricts token creation to an authenticated patient with an active protocol and monitoring consent. Never put a privileged key in browser code or commit a secrets file. Use the hosting provider's secret settings when deploying.
 
 ## Code and verification
 

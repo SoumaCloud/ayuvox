@@ -49,3 +49,13 @@ The hackathon adapter uses the documented Speech API with gpt-4o-mini-tts and ma
 ## Current unified interface
 
 The latest interface uses one central microphone to start an in-app browser recognition turn. The earlier Wispr-only input was superseded. Patient check-ins, notes and guided intake use browser capture with visible stop controls and editable text. OpenAI spoken output falls back to a matching installed voice when the service is unavailable. Device playback is explicitly labelled. A repeated provider failure is held for ten minutes in the same workspace and tab. The app is tap-to-talk.
+
+## Gemini voice provider
+
+Set GEMINI_API_KEY and AYUVOX_VOICE_PROVIDER=gemini on the server. The existing demo speech and hosted-transcription enablement flags also apply to Gemini. The session identifies the configured provider. Playback and recording ask for fresh permission when the provider changes.
+
+Gemini speech uses the Interactions API with gemini-3.8-flash-lite-tts, an exact transcript, separate style metadata, Kore and store=false. Its WAV response is validated before playback. Transcription uses gemini-3.5-flash-lite with inline audio, an instruction to transcribe the original script and deterministic generation settings. It receives no patient filename. The existing role, consent, input-size and quota checks remain in front of both routes.
+
+Override the model names with GEMINI_TTS_MODEL and GEMINI_TRANSCRIPTION_MODEL when required. An unavailable speech service falls back to an installed voice and identifies the source. A transcription failure keeps the reviewable field available. The browser receives no provider key.
+
+The microphone prefers Gemini recording once configured, with explicit recording permission. Tap again to finish each recording. Provider tests use synthetic generated speech. Human microphone accuracy and pronunciation require device rehearsal.

@@ -1,3 +1,4 @@
+import {voiceProvider,geminiTranscription} from './gemini.mjs';
 import {problem} from './supabase.mjs';
 
 const MAX_AUDIO=4*1024*1024;
@@ -7,7 +8,7 @@ const containers=new Map([
   ['audio/ogg','ogg'],['audio/wav','wav'],['audio/x-wav','wav'],['audio/wave','wav'],['audio/mpeg','mp3']
 ]);
 export function hostedDictationConfigured(env,live) {
-  return Boolean(env.OPENAI_API_KEY?.trim()) && (live || env.AYUVOX_DEMO_HOSTED_STT==='true');
+  return Boolean((voiceProvider(env)==='gemini'?env.GEMINI_API_KEY:env.OPENAI_API_KEY)?.trim()) && (live || env.AYUVOX_DEMO_HOSTED_STT==='true');
 }
 
 async function boundedForm(req) {
@@ -30,7 +31,7 @@ async function boundedForm(req) {
 }
 export async function transcribeRecording(req,env,authorizeUpload) {
   const form=await boundedForm(req);
-  if(form.getAll('consent').length!==1||form.get('consent')!=='true')throw problem(403,'Allow this recording to be sent to OpenAI for transcription.');
+  if(form.getAll('consent').length!==1||form.get('consent')!=='true')throw problem(403,'Allow the voice service to transcribe this recording.');
   const language=form.get('language'),audio=form.get('audio');
   if(form.getAll('language').length!==1||!['en','hi','bn'].includes(language))throw problem(400,'Choose English, Hindi or Bengali.');
   if(form.getAll('audio').length!==1||!(audio instanceof Blob)||!audio.size)throw problem(400,'Record a single audio clip.');
@@ -38,6 +39,7 @@ export async function transcribeRecording(req,env,authorizeUpload) {
   const suffix=containers.get(audio.type.split(';')[0].trim().toLowerCase());
   if(!suffix)throw problem(415,'Use WebM, M4A, Ogg, MP3 or WAV audio.');
   await authorizeUpload();
+  if(voiceProvider(env)==='gemini')return geminiTranscription(audio,language,env,req.signal);
   const upload=new FormData();
   upload.set('file',audio,'dictation.'+suffix);
   upload.set('model','gpt-transcribe');

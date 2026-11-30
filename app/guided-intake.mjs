@@ -49,9 +49,9 @@ function plannedInstruction(a){
 let currentGuide=null;
 export function startGuidedIntake(initialUtterance='',language='en'){
  const lang=languageTag(language),copy=locales[lang];
- const hostedAvailable=false;
+ const hostedAvailable=Boolean(appState.session.voiceProvider==='gemini'&&appState.session.voiceHosted&&voiceCapabilities(lang).hosted);
  let provider=hostedAvailable?'hosted':'browser',hostedConsent=false;
- const service=inputLabels(lang);
+ const service=inputLabels(lang,appState.session.voiceProvider);
  const answer=(field,value)=>lang==='en'?answerFor(field,value):localAnswer(field,value,lang);
  const promptText=i=>copy.prompts?.[i]||steps[i].prompt;
  if(appState.session?.role!=='doctor')throw new Error('Open a doctor workspace to add a patient.');

@@ -186,9 +186,9 @@ export function openTalk(context) {
   const mic = el('[data-talk=mic]'), proceed = el('[data-talk=continue]'), manual = el('#talk-manual');
   const scope = context.scope || 'default';
   let lang = preferredTalkLanguage(context.language,scope), mode = 'browser', capture, helpPlayback, phase='idle', closed=false;
-  const hostedConsent=el('#talk-hosted-consent'), providerKey='ayuvox-talk-hosted:'+scope;
+  const hostedConsent=el('#talk-hosted-consent'), providerKey='ayuvox-talk-hosted:'+scope+':'+(context.voiceProvider||'openai');
   const canHost=()=>Boolean(context.voiceHosted && voiceCapabilities(lang).hosted);
-  let nativeFailed=!voiceCapabilities(lang).recognition;
+  let nativeFailed=context.voiceProvider==='gemini'||!voiceCapabilities(lang).recognition;
   try{hostedConsent.checked=canHost()&&sessionStorage.getItem(providerKey)==='on';}catch{}
   let provider=hostedConsent.checked?'hosted':'browser';
   const continuous=el('#talk-continuous');continuous.checked=continuousTalkEnabled(scope);
@@ -256,7 +256,7 @@ export function openTalk(context) {
     el('[for="talk-input"]').textContent=say('Your command','आपकी बात','আপনার কথা');
     el('[data-talk=cancel]').setAttribute('aria-label',say('Close voice controls','बातचीत बंद करें','কথা বন্ধ করুন'));
     el('#talk-provider label').lastChild.textContent=say(' Allow voice recording',' आवाज़ रिकॉर्ड करने की अनुमति है',' কথা রেকর্ড করার অনুমতি দিন');
-    el('#talk-provider p').textContent=say('Audio is sent to OpenAI to turn your speech into text.','आपकी आवाज़ को लिखने के लिए रिकॉर्डिंग OpenAI को भेजी जाएगी।','কথা লেখার জন্য রেকর্ডিং OpenAI-তে পাঠানো হবে।');
+    el('#talk-provider p').textContent=say('Audio is sent to OpenAI to turn your speech into text.','आपकी आवाज़ को लिखने के लिए रिकॉर्डिंग OpenAI को भेजी जाएगी।','কথা লেখার জন্য রেকর্ডিং OpenAI-তে পাঠানো হবে।').replaceAll('OpenAI',context.voiceProvider==='gemini'?'Google Gemini':'OpenAI');
     el('#talk-method').textContent=say('Your browser may send audio to its speech service.','आपका ब्राउज़र आवाज़ लिखने के लिए अपनी सेवा का इस्तेमाल कर सकता है।','কথা লেখার জন্য আপনার ব্রাউজার তার স্পিচ পরিষেবা ব্যবহার করতে পারে।');
     const example = talkExamples[context.role]?.[lang]?.[0];
     el('[data-talk=help-audio]').textContent = say('Hear examples','उदाहरण सुनें','উদাহরণ শুনুন');

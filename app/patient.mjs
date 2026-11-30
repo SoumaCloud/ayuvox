@@ -34,10 +34,11 @@ export function patientHome(){
 }
 export function consentPage(){const p=s.data.patients[0];if(!p)return empty('Patient account unavailable.');return heading('Consent settings','Choose how your care information is shared.')+box('Your permissions',`<form id="consentform"><p><label class="checklabel"><input type="checkbox" id="monitoring" ${p.consent.monitoring?'checked':''}> Allow clinician-approved monitoring</label></p><p><label class="checklabel"><input type="checkbox" id="sharing" ${p.consent.sharing?'checked':''}> Allow my doctor to share selected case evidence with the support programme</label></p><p class="context">Withdrawing monitoring pauses your active agent. Withdrawing sharing returns open programme cases to the clinician.</p><button class="button">Save consent</button></form>`)+box('Contact options',`<p>Check in by voice in this browser.</p>${s.session.telephoneEligible?btn('Telephone preferences','phonePrefs','','linebtn','phone'):empty('Telephone check-ins are unavailable for this account.')}`)}
 export function startIntro(preferBrowser=false){
- const labels=inputLabels(chosen);
+ const labels=inputLabels(chosen,s.session.voiceProvider);
+ const provider=s.session.voiceProvider==='gemini'&&s.session.voiceHosted?'hosted':'browser';
  modal(w().intro,`<p lang="${chosen}">${w().desc}</p>
- <input type="hidden" id="checkinProvider" value="browser">
- <p class="context">${h(labels.notice)}</p><label class="checklabel"><input id="voiceConsent" type="checkbox"> ${h(w().consent)}</label>
+ <input type="hidden" id="checkinProvider" value="${provider}">
+ <p class="context">${h(provider==='hosted'?local('Your recording is sent to Google Gemini to write your answers.','आपकी आवाज़ को लिखने के लिए रिकॉर्डिंग Google Gemini को भेजी जाएगी।','আপনার কথা লিখতে রেকর্ডিং Google Gemini-তে পাঠানো হবে।'):labels.notice)}</p><label class="checklabel"><input id="voiceConsent" type="checkbox"> ${h(w().consent)}</label>
  <label class="checklabel"><input id="checkinContinuous" type="checkbox" checked> ${local("Continue through the questions","सवालों पर बातचीत जारी रखें","পরের প্রশ্নেও কথা চালিয়ে যান")}</label>
  <div class="dialog-actions">${btn(w().check,'startsession','','button','mic')}</div>`);
  document.getElementById('checkinProvider').addEventListener('change',()=>{document.getElementById('voiceConsent').checked=false});

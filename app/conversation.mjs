@@ -101,18 +101,18 @@ function requestStock(view,role,lang,transcript,selected){
   return prompt;
 }
 
-function noteConsent(available,lang){
+function noteConsent(available,lang,provider){
   if(!available || !voiceCapabilities(lang).hosted)return '';
-  return '<label class="checklabel"><input id="noteHostedConsent" type="checkbox"> '+h(copy(lang,'Send this synthetic message recording to OpenAI for transcription.','इस काल्पनिक संदेश की रिकॉर्डिंग लिखित रूप में बदलने के लिए OpenAI को भेजें।','এই কাল্পনিক বার্তার রেকর্ডিং লিখিত রূপে পেতে OpenAI-তে পাঠান।'))+'</label>';
+  return '<label class="checklabel"><input id="noteHostedConsent" type="checkbox"> '+h(copy(lang,'Send this message recording to OpenAI for transcription.','इस काल्पनिक संदेश की रिकॉर्डिंग लिखित रूप में बदलने के लिए OpenAI को भेजें।','এই বার্তার রেকর্ডিং লিখিত রূপে পেতে OpenAI-তে পাঠান।').replaceAll('OpenAI',provider==='gemini'?'Google Gemini':'OpenAI'))+'</label>';
 }
-function discussionDraft(view,role,lang,text='',hosted=false){
+function discussionDraft(view,role,lang,text='',hosted=false,provider='openai'){
   const cases=role==='pharma'?view.concerns.filter(c=>c.status!=='resolved'):[];
   const choose=role==='pharma'?'<label class="fieldlabel">Authorized case<select class="field" id="discussionCase"><option value="">Select a case</option>'+cases.map(c=>'<option value="'+h(c.id)+'">'+h(c.id)+' · '+h(c.medication||c.kind)+'</option>').join('')+'</select></label>':'';
   const label=copy(lang,'Message for the doctor','डॉक्टर के लिए संदेश','ডাক্তারের জন্য বার্তা');
   const prompt=copy(lang,'Review your message, then send the request to the care team. An appointment time requires confirmation.',
     'संदेश जाँचें, फिर देखभाल टीम को अनुरोध भेजें। मुलाकात का समय टीम तय करेगी।','বার্তা যাচাই করে চিকিৎসা দলকে অনুরোধ পাঠান। সাক্ষাতের সময় দলের নিশ্চিত করা প্রয়োজন।');
   modal(label,'<p>'+h(prompt)+'</p>'+choose+'<label class="fieldlabel">'+h(label)+'<textarea class="field" id="supportNote" maxlength="280">'+h(text)+'</textarea></label>'+
-    noteConsent(hosted,lang)+'<div class="row">'+btn(copy(lang,'Dictate message','संदेश बोलें','বার্তা বলুন'),'dictateNote','','linebtn','mic')+btn(copy(lang,'Send request','अनुरोध भेजें','অনুরোধ পাঠান'),'sendDiscussion','','button','check')+'</div><p id="noteStatus" role="status"></p>');
+    noteConsent(hosted,lang,provider)+'<div class="row">'+btn(copy(lang,'Dictate message','संदेश बोलें','বার্তা বলুন'),'dictateNote','','linebtn','mic')+btn(copy(lang,'Send request','अनुरोध भेजें','অনুরোধ পাঠান'),'sendDiscussion','','button','check')+'</div><p id="noteStatus" role="status"></p>');
   return prompt;
 }
 
@@ -143,14 +143,14 @@ export function careConversation({state,act,language,spoken,talk,checkin}){
     hearGreeting:()=>playGreeting(state.data,state.session,language()),
     startConversation:talk,
     supportInbox:()=>showInbox(false),
-    newDiscussion:()=>discussionDraft(state.data,state.session.role,language(),'',state.session.voiceHosted),
+    newDiscussion:()=>discussionDraft(state.data,state.session.role,language(),'',state.session.voiceHosted,state.session.voiceProvider),
     dictateNote:()=>dictateNote(language()),
     reviewSupport(id){
       const r=state.data.supportRequests?.find(r=>r.id===id);
       if(!r||!pendingAction(r,state.session.role))throw new Error('This request is unavailable.');
       modal('Reply to request',kv('Topic',r.topic||r.medication)+kv('Status',r.status)+
         '<label class="fieldlabel">Your response<textarea id="supportNote" class="field" maxlength="500"></textarea></label><p id="noteStatus" role="status"></p>'+
-        noteConsent(state.session.voiceHosted,language())+'<div class="row">'+btn('Dictate response','dictateNote','','linebtn','mic')+(r.status==='requested'?btn('Acknowledge','ackSupport',id,'linebtn'):'')+btn('Send response','answerSupport',id,'button','check')+'</div>');
+        noteConsent(state.session.voiceHosted,language(),state.session.voiceProvider)+'<div class="row">'+btn('Dictate response','dictateNote','','linebtn','mic')+(r.status==='requested'?btn('Acknowledge','ackSupport',id,'linebtn'):'')+btn('Send response','answerSupport',id,'button','check')+'</div>');
     },
     async ackSupport(id){
       const note=document.querySelector('#supportNote')?.value.trim()||'Received for review.';
@@ -193,7 +193,7 @@ export function careConversation({state,act,language,spoken,talk,checkin}){
     switch(type){
       case 'greeting':{const prompt=roleGreeting(view,state.session,lang);modal(copy(lang,'Talk with Ayuvox','आयुवॉक्स से बात करें','আয়ুভক্সের সঙ্গে কথা বলুন'),'<p>'+h(prompt)+'</p>'+btn(copy(lang,'Reply by voice','बोलकर जवाब दें','কথায় উত্তর দিন'),'talk','','button','mic'));await reply(prompt);break;}
       case 'stockInquiry':await reply(requestStock(view,role,lang,text,state.page==='Patient record'?state.patientId:null));break;
-      case 'askDoctor':await reply(discussionDraft(view,role,lang,text,state.session.voiceHosted));break;
+      case 'askDoctor':await reply(discussionDraft(view,role,lang,text,state.session.voiceHosted,state.session.voiceProvider));break;
       case 'patientUpdate':checkin(lang);break;
       case 'discussionInbox':{
         const rows=showInbox(true),r=rows.find(r=>unresolved(r));

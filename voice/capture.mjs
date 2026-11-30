@@ -14,7 +14,7 @@ export function supportsHostedCapture(){
 const stopped=()=>new DOMException('Recording stopped.','AbortError');
 const release=stream=>stream?.getTracks?.().forEach(track=>track.stop());
 export function captureTurn(op,lang,{consent=false,onReady,onProcessing}={}){
- if(!consent)return Promise.reject(new Error('Confirm that OpenAI may process this synthetic voice recording.'));
+ if(!consent)return Promise.reject(new Error('Confirm that the selected voice service may process this recording.'));
  if(!supportsHostedCapture())return Promise.reject(new Error('This browser cannot record a supported audio format. Use browser dictation or type.'));
  const [mime,extension]=format();
  return new Promise((resolve,reject)=>{

@@ -1,13 +1,15 @@
+import {voiceProvider,geminiSpeech} from './gemini.mjs';
 import {problem} from './supabase.mjs';
 
 export function speechConfigured(env,live) {
-  return Boolean(env.OPENAI_API_KEY?.trim()) && (live || env.AYUVOX_DEMO_OPENAI_SPEECH==='true');
+  return Boolean((voiceProvider(env)==='gemini'?env.GEMINI_API_KEY:env.OPENAI_API_KEY)?.trim()) && (live || env.AYUVOX_DEMO_OPENAI_SPEECH==='true');
 }
 
 export async function renderSpeech(body,env,signal) {
-  if(body.consent!==true)throw problem(403,'Allow OpenAI to generate the spoken reply.');
+  if(body.consent!==true)throw problem(403,'Allow the voice service to generate the spoken reply.');
   if(!['en','hi','bn'].includes(body.language))throw problem(400,'Choose English, Hindi or Bengali.');
   if(typeof body.text!=='string'||!body.text.trim()||body.text.length>3000)throw problem(400,'Use between 1 and 3,000 characters.');
+  if(voiceProvider(env)==='gemini')return geminiSpeech(body,env,signal);
   const names={en:'English',hi:'Hindi',bn:'Bengali'};
   let result;
   try {

@@ -4,7 +4,7 @@ Run these commands from the application directory on Node 22.16 or newer. Use on
 
 ## Automated workflow checks
 
-`npm test` passed 90 of 90 tests on Node 24.12.0. The suite runs the same domain modules and HTTP request handler that the app serves. It also tests the browser voice adapter with simulated microphones, recognizers and provider responses.
+`npm test` passed 94 of 94 tests on Node 24.12.0. The suite runs the same domain modules and HTTP request handler that the app serves. It also tests the browser voice adapter with simulated microphones, recognizers and provider responses.
 
 - The doctor compiles a spoken-style instruction, reviews and approves its Bengali monitoring configuration, then approves a change to its scheduled time. Unapproved drafts remain inaccessible to the patient.
 - The patient submits a Bengali answer. Both briefings reference the original evidence, including the conversation and protocol version. The support programme receives a case only after clinician assignment with patient consent.
@@ -79,3 +79,7 @@ Physical microphone accuracy, actual Wispr dictation, audible playback, regional
 ## Unified voice and care layout
 
 The central voice control reached the browser listening state in the local screen check. DOM walkthroughs use simulated recognition and synthesis to verify voice navigation, reviewed patient answers, intake in three languages and medication requests. These do not measure real-room recognition accuracy. A provider-outage regression confirms that matching installed speech is used after a failed OpenAI playback request and suppresses repeated attempts for ten minutes. The interface identifies device voice. OpenAI API credit was exhausted at the last real provider check.
+
+## Gemini provider checks
+
+The saved Gemini key authenticated successfully. Live generated-audio tests exercised English, Hindi and Bengali speech and transcription using Gemini 3.8 Flash-Lite TTS and Gemini 3.5 Flash-Lite. These were short synthetic samples. A proper name varied in one English transcript, so reviewed text remains important. The tests do not establish human microphone accuracy, clinical extraction accuracy or guaranteed latency. Four additional provider regression tests cover exact transcript forwarding, original-script output, consent, malformed audio and sanitized errors.

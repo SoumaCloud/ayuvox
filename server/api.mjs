@@ -1,3 +1,4 @@
+import {voiceProvider} from './gemini.mjs';
 import {speechConfigured,renderSpeech} from './speech.mjs';
 import {hostedDictationConfigured,transcribeRecording} from './transcription.mjs';
 import {telephoneEnabled,telephoneGateway,telephonePreferences} from './telephone.mjs';
@@ -82,7 +83,7 @@ export async function api(req,env) {
         if(digest)await demo.logout(digest);
         seconds=7*86400;identity=demoIdentity({role:selected,workspace});
       }
-      return json({mode,role:identity.role,needsEnrollment:!!identity.needsEnrollment,voiceOutput,voiceHosted:hosted&&ROLES.includes(identity.role),voiceRealtime},200,{'Set-Cookie':issue(req,name,value,seconds)});
+      return json({mode,role:identity.role,needsEnrollment:!!identity.needsEnrollment,voiceOutput,voiceProvider:voiceProvider(env),voiceHosted:hosted&&ROLES.includes(identity.role),voiceRealtime},200,{'Set-Cookie':issue(req,name,value,seconds)});
     }
     if(path==='/api/logout' && post){
       if(live && token){try{await store.logout(token);}catch(e){if(e.status!==401)throw e;}}
@@ -93,7 +94,7 @@ export async function api(req,env) {
     if(live && token) {
       try{session=await store.identify(token);}catch(e){if(e.status!==401 || path!=='/api/session')throw e;}
     }else if(row)session=demoIdentity(row);
-    if(path==='/api/session' && !post)return json({mode,role:session?.role||null,voiceOutput:voiceOutput&&ROLES.includes(session?.role),voiceHosted:hosted&&ROLES.includes(session?.role),telephoneEligible:Boolean(live&&session&&telephoneEnabled(env,session)),needsEnrollment:!!session?.needsEnrollment,scope:session?await hash(session.tenantId+':'+session.userId):null,voiceRealtime});
+    if(path==='/api/session' && !post)return json({mode,role:session?.role||null,voiceProvider:voiceProvider(env),voiceOutput:voiceOutput&&ROLES.includes(session?.role),voiceHosted:hosted&&ROLES.includes(session?.role),telephoneEligible:Boolean(live&&session&&telephoneEnabled(env,session)),needsEnrollment:!!session?.needsEnrollment,scope:session?await hash(session.tenantId+':'+session.userId):null,voiceRealtime});
     if(!session) throw problem(401,'Please enter your workspace.');
     if(path==='/api/redeem'&&post&&live){
       if(!session.needsEnrollment||typeof body.code!=='string'||!(/^[A-Fa-f0-9]{32}$/).test(body.code))throw problem(400,'Enter your unused activation code.');
@@ -117,7 +118,7 @@ export async function api(req,env) {
     if(!snapshot)throw problem(404,'Workspace unavailable.');
     if(path==='/api/workspace' && !post)return json(project(snapshot.state,session));
     if(path==='/api/voice/speak'&&post){
-      if(!voiceOutput)throw problem(503,'OpenAI spoken replies require server configuration.');
+      if(!voiceOutput)throw problem(503,'Spoken replies require server configuration.');
       if(!ROLES.includes(session.role)||snapshot.state.synthetic!==true)throw problem(403,'Synthetic workspace required.');
       if(body.consent!==true)throw problem(403,'Allow OpenAI to generate the spoken reply.');
       if(!await demo.voiceQuota('speech:'+session.tenantId+':'+session.userId,20))throw problem(429,'Too many spoken replies. Try again shortly.');

@@ -15,20 +15,22 @@ const sourceText={
  bn:{device:'ডিভাইসের কণ্ঠস্বর',openai:'OpenAI কণ্ঠস্বর',failed:'OpenAI কণ্ঠস্বর অনুপলব্ধ। ডিভাইসে ইনস্টল করা কণ্ঠস্বর ব্যবহার হচ্ছে।',unavailable:'OpenAI কণ্ঠস্বর ও এই ভাষার ইনস্টল করা কণ্ঠস্বর পাওয়া যাচ্ছে না। স্ক্রিনে উত্তর পড়ুন।'}
 };
 function providerOnHold(scope){
+ scope=scope+':'+(outputConfig?.provider||'openai');
  if(!scope)return false;
  let until=failedScopes.get(scope)||0;
  try{until=Math.max(until,Number(globalThis.sessionStorage?.getItem('ayuvox:output-retry:'+scope))||0)}catch{}
  return until>Date.now();
 }
 function holdProvider(scope){
+ scope=scope+':'+(outputConfig?.provider||'openai');
  const until=Date.now()+outputHoldMs;
  failedScopes.set(scope,until);
  try{globalThis.sessionStorage?.setItem('ayuvox:output-retry:'+scope,String(until))}catch{}
 }
 function hostedEligible(){return outputConfig?.enabled && !!outputConfig.scope && canPlayHosted() && !providerOnHold(outputConfig.scope)}
 export function voiceOutputStatus(lang='en'){
- const copy=sourceText[languageCode(lang)],provider=hostedEligible()?'openai':'device';
- return {provider,label:copy[provider],reason:provider==='device'?copy.failed:''};
+ const copy=sourceText[languageCode(lang)],provider=hostedEligible()?(outputConfig?.provider||'openai'):'device';
+ return {provider,label:provider==='gemini'?'Gemini voice':copy[provider],reason:provider==='device'?copy.failed.replaceAll('OpenAI',outputConfig?.provider==='gemini'?'Gemini':'OpenAI'):''};
 }
 function showOutputSource(lang,device){
  const copy=sourceText[languageCode(lang)],doc=globalThis.document;
@@ -38,15 +40,15 @@ function showOutputSource(lang,device){
  const activeDialog=Array.from(doc.querySelectorAll?.('dialog[open]')||[]).at(-1);
  const host=activeDialog?.querySelector('.talk-body,.guided-body,.dialog-inner')||activeDialog||doc.querySelector?.('.top-right')||doc.body;
  const badge=prior||doc.createElement('span');
- badge.id='ayuvox-output-source';badge.className='synlabel';badge.textContent=copy.device;badge.title=copy.failed;
- badge.setAttribute('role','status');badge.setAttribute('aria-label',copy.failed);
+ badge.id='ayuvox-output-source';badge.className='synlabel';badge.textContent=copy.device;badge.title=copy.failed.replaceAll('OpenAI',outputConfig?.provider==='gemini'?'Gemini':'OpenAI');
+ badge.setAttribute('role','status');badge.setAttribute('aria-label',copy.failed.replaceAll('OpenAI',outputConfig?.provider==='gemini'?'Gemini':'OpenAI'));
  if(badge.parentElement!==host)host.append(badge);
  const EventType=doc.defaultView?.CustomEvent||globalThis.CustomEvent;
  if(typeof EventType==='function')doc.dispatchEvent?.(new EventType('ayuvox:voice-output',{detail:voiceOutputStatus(lang)}));
 }
-export function configureVoiceOutput({enabled=false,scope}={}){
- const next={enabled:enabled===true,scope:typeof scope==='string'?scope:''};
- if(next.enabled!==outputConfig?.enabled||next.scope!==outputConfig?.scope){stopVoice();globalThis.document?.getElementById?.('ayuvox-output-source')?.remove()}
+export function configureVoiceOutput({enabled=false,scope,provider='openai'}={}){
+ const next={provider,enabled:enabled===true,scope:typeof scope==='string'?scope:''};
+ if(next.enabled!==outputConfig?.enabled||next.scope!==outputConfig?.scope||next.provider!==outputConfig?.provider){stopVoice();globalThis.document?.getElementById?.('ayuvox-output-source')?.remove()}
  outputConfig=next;
 }
 const speechAPI = () => globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
@@ -64,7 +66,7 @@ export function voiceCapabilities(lang = 'en') {
     hosted: supportsHostedCapture(),
     recognition: globalThis.isSecureContext !== false && !!speechAPI(),
     realtime: !!(globalThis.isSecureContext && globalThis.RTCPeerConnection && globalThis.navigator?.mediaDevices?.getUserMedia),
-    outputProvider:hostedEligible()?'openai':'device',
+    outputProvider:hostedEligible()?(outputConfig?.provider||'openai'):'device',
     synthesis: Boolean(hostedEligible()||(globalThis.speechSynthesis&&globalThis.SpeechSynthesisUtterance)),
     voiceReady: Boolean(hostedEligible()||matchingVoice(lang,!!outputConfig))
   };
@@ -115,7 +117,7 @@ export function speak(text, lang = 'en', {signal} = {}) {
     if(!content)throw new Error('There is no text to play.');
     if(hostedEligible()){
       showOutputSource(language,false);
-      try{return await playHostedText(content,language,outputConfig.scope,op.signal)}
+      try{return await playHostedText(content,language,outputConfig.scope+':'+outputConfig.provider,op.signal,outputConfig.provider)}
       catch(error){
         if(op.signal.aborted||error.name==='AbortError'||!error.fallbackText)throw error;
         holdProvider(outputConfig.scope);

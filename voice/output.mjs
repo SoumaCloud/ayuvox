@@ -101,8 +101,8 @@ function playAudio(audio,blob,lang,signal,copy){
   void start();
  });
 }
-export async function playHostedText(text,language,scope,signal){
- const copy=labels[language]||labels.en;
+export async function playHostedText(text,language,scope,signal,provider='openai'){
+ const copy=Object.fromEntries(Object.entries(labels[language]||labels.en).map(([key,value])=>[key,value.replaceAll('OpenAI',provider==='gemini'?'Google Gemini':'OpenAI')]));
  if(!scope)throw new Error(copy.setup);
  if(!canPlayHosted())throw new Error(copy.unavailable);
  const chunks=chunkSpeechText(text);
