@@ -31,6 +31,7 @@ function remember(scope){
  grants.add(scope);
  try{globalThis.sessionStorage?.setItem('ayuvox:speech-output:'+scope,'on')}catch{}
 }
+export function grantHostedSpeech(scope,provider='gemini'){if(scope)remember(scope+':'+provider)}
 function ask(copy,lang,signal,resume=false,onAllow){
  if(signal.aborted)return Promise.reject(abortError());
  const doc=globalThis.document;
@@ -67,7 +68,7 @@ async function fetchAudio(text,language,signal,copy){
    const error=new Error(typeof e.error==='string'?e.error:copy.failed);
    error.httpStatus=res.status;throw error;
   }
-  if(!/^audio\/(?:mpeg|mp3)(?:;|$)/i.test(res.headers.get('content-type')||''))throw new Error(copy.failed);
+  if(!/^audio\/(?:mpeg|mp3|wav)(?:;|$)/i.test(res.headers.get('content-type')||''))throw new Error(copy.failed);
   const blob=await res.blob();if(!blob.size)throw new Error(copy.failed);
   if(signal.aborted)throw abortError();
   return blob;

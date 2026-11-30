@@ -21,9 +21,9 @@ The workspace brings inventory, consented medication enquiries and clinician dis
 
 ### Voice and phone access
 
-Tap the centre voice button to focus the Wispr Flow dictation field. On desktop, use your installed Flow shortcut. On iPhone use the Flow keyboard. On Android use the Flow Bubble. Dictate, review the inserted words and continue. Ayuvox uses the same input for patient answers and care-team messages.
+Tap the centre voice button and speak directly in Ayuvox. Allow voice processing and microphone access on first use. Pause when finished, or tap Finish. Navigation runs from the transcript; clinical changes open editable review forms. No separate dictation app is required. Patient check-ins ask and record one answer at a time, then require final review and submission.
 
-OpenAI interprets free-form care tasks when configured with available API credit. Basic navigation uses the app's own routing first. Gemini supplies spoken playback in the current deployment. A matching installed voice is available when the playback provider fails.
+Gemini transcribes speech, interprets free-form care tasks and generates spoken replies in the current deployment. Basic navigation uses the app's own routing first. A matching installed voice is available when hosted playback fails. The optional OpenAI adapter requires its own API credit.
 
 The app asks for missing patient details and prepares report, laboratory or care-plan forms for review. Saving requires confirmation. Reviewed clinician reports become available in the patient's own workspace. A patient can include their current report in a private message to their doctor.
 
@@ -39,7 +39,7 @@ npm start
 
 Open **http://127.0.0.1:4173**. Local startup and the unit suite use only Node built-ins. Edits persist in `.runtime/workspace.sqlite` and role switches keep the same clinic. Your demo cookie lasts seven days. Use a separate browser profile to start another demo. Never enter real patient details.
 
-Tap the centre voice button and dictate using Wispr Flow. The app offers English, Hindi and Bengali question sets. Recognition and playback depend on browser support, microphone permission and installed voices. You can review every transcript before submitting it.
+Tap the centre voice button to speak. The app offers English, Hindi and Bengali conversations. Direct recording requires a configured server-side provider, a supported secure browser and microphone permission. You can review every clinical transcript before saving it.
 
 ## Two-minute walkthrough
 
@@ -60,7 +60,7 @@ The optional OpenAI transcription provider requires `OPENAI_API_KEY` on the serv
 
 | Location | Responsibility |
 | --- | --- |
-| app/ | Accessible role workspaces, Wispr-compatible inputs, review previews and patient interaction |
+| app/ | Accessible role workspaces, direct microphone input, review previews and patient interaction |
 | core/ | Workflow compiler, protocol approval, scheduling, observation routing, report projections and case transitions |
 | server/ | One request handler, session verification, consent-aware projections and persistence |
 | voice/ | Browser recognition, speech synthesis, optional WebRTC transcription and device lifecycle tests |
@@ -84,4 +84,4 @@ Only /about appears in the app sitemap. Patient records, clinical dashboards and
 
 Open the dashboard and tap **Talk to Ayuvox** at the bottom. Allow microphone access if prompted. The microphone starts inside the app. Choose English, हिन्दी or বাংলা in the voice panel. Ayuvox remembers that choice for the workspace. Say “Show my patients”, “मेरे मरीज दिखाओ” or “রোগীর তালিকা দেখান”. The app opens the matching view and speaks a confirmation when spoken replies are on. Ask to hear a weekly report to hear the available scoped summary. Free-text clinical quotations remain in their original language.
 
-Say **“Add a patient”**, **“नया मरीज़ जोड़ें”** or **“নতুন রোগী যোগ করুন”**. A guided interview asks one question at a time, listens for each answer and offers pause, repeat and correction. At the end the doctor reviews and saves. Typing is optional on supported devices; Wispr Flow remains an optional dictation method. The first microphone permission is controlled by the browser. Recognition requires a supported speech service; audible replies need a matching browser or system voice. No always-on listening or device hardware-button remapping is used.
+Say **“Add a patient”**, **“नया मरीज़ जोड़ें”** or **“নতুন রোগী যোগ করুন”**. A guided interview asks one question at a time, listens for each answer and offers pause, repeat and correction. At the end the doctor reviews and saves. Typing is optional on supported devices; Wispr Flow remains an optional dictation method. The first microphone permission is controlled by the browser. Recognition and generated spoken replies require the configured provider; device voices are an output fallback. No always-on listening or device hardware-button remapping is used.

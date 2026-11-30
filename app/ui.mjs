@@ -1,3 +1,4 @@
+import {captureField,flowWords} from './input-method.mjs';
 import {localizeView} from './locale.mjs';
 import {icon} from './icons.mjs';
 export {icon};
@@ -22,7 +23,14 @@ export const patientOptions=selected=>appState.data.patients.map(p=>`<option val
 export const sorted=items=>[...items].sort((a,b)=>String(b.at).localeCompare(String(a.at)));
 export function toast(message){const el=document.querySelector('#notice');el.textContent=message;clearTimeout(toast.timer);toast.timer=setTimeout(()=>{el.textContent=''},4500)}
 export const dialog=document.querySelector('#dialog');
-export function modal(title,content){dialog.innerHTML=`<div class="dialog-inner"><header class="dialogtop"><h2>${h(title)}</h2>${btn('','close','','closebtn','close').replace('type="button"','type="button" aria-label="Close dialog"')}</header><div id="dialogcontent">${content}</div></div>`;dialog.setAttribute('aria-label',title);localizeView(dialog,document.documentElement.lang||'en');if(!dialog.open)dialog.showModal()}
+export function modal(title,content){dialog.innerHTML=`<div class="dialog-inner"><header class="dialogtop"><h2>${h(title)}</h2>${btn('','close','','closebtn','close').replace('type="button"','type="button" aria-label="Close dialog"')}</header><div id="dialogcontent">${content}</div></div>`;dialog.setAttribute('aria-label',title);localizeView(dialog,document.documentElement.lang||'en');if(!dialog.open)dialog.showModal();
+ if(appState.session?.voiceHosted)for(const field of dialog.querySelectorAll('textarea')){
+  if(field.id==='answer'||field.id==='instruction')continue;
+  const button=document.createElement('button');button.type='button';button.className='linebtn field-voice';button.innerHTML=icon('mic',16);button.append(' '+flowWords(document.documentElement.lang).focus);
+  const status=document.createElement('p');status.className='tiny';status.setAttribute('role','status');
+  field.after(button,status);button.addEventListener('click',()=>captureField(field,{scope:appState.session.scope,provider:appState.session.voiceProvider,enabled:true,lang:document.documentElement.lang,button,onStatus:text=>{status.textContent=text}}));
+ }
+}
 export function fail(msg){const el=document.createElement('p');el.className='error';el.setAttribute('role','alert');el.textContent=msg;if(dialog.open){dialog.querySelector('.error')?.remove();dialog.querySelector('#dialogcontent').prepend(el)}else{document.querySelector('.content .error')?.remove();document.querySelector('.content,.login,#app').prepend(el)}}
 export function tone(status){return status==='resolved'||status==='active'?'dot':status==='reported'||status==='verification_pending'?'warn':'neutral'}
 // Fine contours describe a folded ribbon of sound on the briefing cover.

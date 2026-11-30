@@ -1,4 +1,4 @@
-import {focusFlow,flowWords} from './input-method.mjs';
+import {focusFlow,flowWords,captureField} from './input-method.mjs';
 import {locales,languageTag,localAnswer,spokenSkip} from './guided-language.mjs';
 import {speak} from '/voice/browser.mjs';
 import {intakeModal,parseIntake} from './records.mjs';
@@ -65,7 +65,7 @@ export function startGuidedIntake(initialUtterance='',language='en'){
  <div class="guided-progress" id="guidedProgress"></div><h3 id="guidedQuestion"></h3>
  <label class="fieldlabel">Your answer<input id="guidedAnswer" class="field" type="text" maxlength="1200" autocomplete="off"></label>
  <p id="guidedStatus" aria-live="polite" role="status"></p><div class="row guided-tools">
- <button class="linebtn" data-guided="focus">Wispr Flow</button>
+ <button class="linebtn" data-guided="focus">Speak</button>
  <button class="linebtn" data-guided="pause">Pause voice</button><button class="textbtn" data-guided="repeat">Repeat question</button></div>
  <div class="dialog-actions"><button class="textbtn" data-guided="back">Back</button><button class="textbtn" data-guided="skip">Skip</button><button class="button" data-guided="next">Continue</button></div>
  <hr class="rule"><button data-guided="manual" class="textbtn">Continue in the form</button></div>`;
@@ -106,8 +106,12 @@ export function startGuidedIntake(initialUtterance='',language='en'){
   status(copy.speaking,'speaking');
   try{
    await speak(promptText(index),lang,{signal:controller.signal});
-   if(!closed&&epoch===op){status(flow.verify,'ready');focusFlow(el('guidedAnswer'));}
+   if(!closed&&epoch===op){status(flow.verify,'ready');focusFlow(el('guidedAnswer'));if(appState.session?.voiceHosted)void recordAnswer(true);}
   }catch(e){if(!closed&&epoch===op){status(e.name==='AbortError'?copy.paused:e.message,'paused');focusFlow(el('guidedAnswer'))}}
+ }
+ async function recordAnswer(auto=false){
+  if(closed)return;
+  await captureField(el('guidedAnswer'),{scope:appState.session.scope,provider:appState.session.voiceProvider,enabled:appState.session.voiceHosted,lang,button:button('focus'),onStatus:text=>{if(!closed)status(text,'ready')},onText:text=>{if(!closed&&auto)complete(text,spokenSkip(text))}});
  }
  function draw(){
   const step=steps[index];el('guidedProgress').textContent=copy.question+' '+(index+1)+' / '+steps.length;
@@ -118,7 +122,7 @@ export function startGuidedIntake(initialUtterance='',language='en'){
   const action=ev.target.closest('[data-guided]')?.dataset.guided;
   if(action==='cancel')cancel();if(action==='manual')review(true);
   if(action==='skip')complete('',true);if(action==='next')complete(el('guidedAnswer').value,spokenSkip(el('guidedAnswer').value));
-  if(action==='repeat')void prompt();if(action==='focus'){halt();focusFlow(el('guidedAnswer'));status(flow.hint,'ready')}
+  if(action==='repeat')void prompt();if(action==='focus')void recordAnswer(false)
   if(action==='pause'){halt();status(copy.paused,'paused')}
   if(action==='back'&&index>0){halt();index--;draw();void prompt()}
  });

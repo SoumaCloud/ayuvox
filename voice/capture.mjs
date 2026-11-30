@@ -18,7 +18,7 @@ export function captureTurn(op,lang,{consent=false,onReady,onProcessing}={}){
  if(!supportsHostedCapture())return Promise.reject(new Error('This browser cannot record a supported audio format. Use browser dictation or type.'));
  const [mime,extension]=format();
  return new Promise((resolve,reject)=>{
-  let stream,recorder,timer,total=0,done=false,finishing=false;
+  let stream,recorder,timer,meterTimer,audioContext,source,total=0,done=false,finishing=false;
   const chunks=[],upload=new AbortController();
   function deadline(ms,fn){clearTimeout(timer);timer=setTimeout(fn,ms)}
   function settle(error,result){
@@ -28,6 +28,7 @@ export function captureTurn(op,lang,{consent=false,onReady,onProcessing}={}){
     recorder.ondataavailable=recorder.onstop=recorder.onerror=null;
     if(recorder.state!=='inactive')try{recorder.stop()}catch{}
    }
+   clearInterval(meterTimer);try{source?.disconnect();audioContext?.close()?.catch(()=>{})}catch{}
    release(stream);stream=null;upload.abort();chunks.length=0;
    if(error)reject(error);else resolve(result);
   }
@@ -37,7 +38,7 @@ export function captureTurn(op,lang,{consent=false,onReady,onProcessing}={}){
   deadline(30000,()=>settle(new Error('Microphone permission timed out. Tap the microphone to try again.')));
   function finish(){
    if(finishing||done||!recorder||recorder.state!=='recording')return;
-   finishing=true;op.finish=null;
+   finishing=true;op.finish=null;clearInterval(meterTimer);
    deadline(5000,()=>settle(new Error('The recorder did not finish. Try a shorter answer.')));
    try{recorder.stop()}catch{settle(new Error('The recording was interrupted. Please try again.'))}
   }
@@ -76,6 +77,22 @@ export function captureTurn(op,lang,{consent=false,onReady,onProcessing}={}){
     recorder.onstop=()=>void send();
     recorder.start(500);op.finish=finish;
     deadline(60000,finish);
+    // Local amplitude detection only: no custom speech recognition. Always retain Finish.
+    const AudioContext=globalThis.AudioContext||globalThis.webkitAudioContext;
+    if(AudioContext)try{
+     audioContext=new AudioContext();source=audioContext.createMediaStreamSource(stream);
+     const analyser=audioContext.createAnalyser();analyser.fftSize=2048;source.connect(analyser);
+     const samples=new Uint8Array(analyser.fftSize);let speechAt=0,voiced=0;const started=Date.now();
+     void audioContext.resume()?.catch(()=>{});
+     meterTimer=setInterval(()=>{
+      if(done||finishing||audioContext.state!=='running')return;
+      analyser.getByteTimeDomainData(samples);
+      let energy=0;for(const value of samples)energy+=((value-128)/128)**2;
+      if(Math.sqrt(energy/samples.length)>.018){voiced+=100;speechAt=Date.now()}
+      if(voiced>=300&&Date.now()-speechAt>1800)finish();
+      else if(!speechAt&&Date.now()-started>15000)settle(new Error('No speech was heard. Tap the microphone to try again.'));
+     },100);
+    }catch{}
     onReady?.();
    }catch(e){
     if(done)return;

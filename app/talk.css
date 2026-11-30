@@ -52,3 +52,8 @@ dialog.talk-sheet{border:1px solid #d9e6e0;border-radius:27px;background:#fafbfb
 .talk-submit{background:#26543d}
 #talk-status{font-size:20px;font-weight:450;letter-spacing:-.5px}
 @media(prefers-reduced-motion:reduce){.talk-sheet[data-phase=listening] .talk-record{animation:none}}
+
+.talk-voice-control{display:grid;justify-items:center;gap:18px;padding:14px 0 5px;color:#305d44;font-size:14px}
+.talk-voice-control .talk-record{background:#25543c;width:82px;height:82px}
+.talk-sheet[data-phase=processing] .talk-record{opacity:.6}
+.field-voice{margin-top:8px}

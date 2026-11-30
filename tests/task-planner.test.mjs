@@ -87,3 +87,10 @@ test('endpoint authenticates, scopes model context to a real patient session and
   delete env.AYUVOX_DEMO_TASK_PLANNER;
   assert.equal((await post('voice/interpret',{text:'Help',language:'en'})).status,503);
 });
+
+test('a report creation request cannot be mistaken for reading an old report',async t=>{
+ mockProvider(t,proposal('report','named',{patientId:'p1',patientName:'Ananya Sen'}));
+ const text='Prepare a report for Ananya Sen. She reports better sleep.';
+ const result=await interpretCareTask({text,language:'en'},doctor,openai,abort);
+ assert.equal(result.type,'draftNote');assert.equal(result.text,text);assert.equal(result.patientId,'p1');
+});

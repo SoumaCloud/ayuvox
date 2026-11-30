@@ -1,32 +1,25 @@
 # Voice in Ayuvox
 
-Use fictional patient details. Open **Talk to Ayuvox** in a signed-in workspace and use Wispr Flow to dictate into the focused field. Ayuvox receives the text inserted by Flow. You can edit it, then press **Continue** or Enter. A clarification appears above the next answer field. Enable **Spoken replies** to hear it in the selected language. **Continue the conversation** brings the command field back after navigation.
+Tap **Talk to Ayuvox** in a signed-in workspace. No separate dictation app, keyboard or Wispr account is required. First use explains the selected provider and asks for voice consent; the browser controls microphone permission. Speak in English, Hindi or Bengali. A pause ends a turn on browsers with audio analysis; **Finish** is always available. The recording stops before upload and the transcript appears in an editable field. Navigation runs immediately. Changes open a review form and require an explicit save.
 
-## Using Flow on your device
+## Conversation and actions
 
-| Device | How to dictate |
-| --- | --- |
-| Mac | Hold your configured Flow shortcut as you speak and release it to insert the text. Apple keyboards normally use Fn. Macs without that key may use Control + Option. |
-| Windows | Hold your Flow shortcut as you speak and release it. The default is Control + Windows. |
-| iPhone | Focus the field and choose the Flow keyboard. Tap its microphone, speak, and tap the checkmark. |
-| Android | Leave the field focused with the keyboard showing. Tap the Flow Bubble, speak, and tap its checkmark. |
+- **Doctor:** say “Show my patients”, “Prepare a report for Ananya Sen”, or “Add a patient”. Guided intake speaks each missing question, records the answer and advances. The final patient details and monitoring plan remain editable and require review and approval.
+- **Patient:** start a consented check-in, hear the approved question and speak the answer. The app proceeds to the next question, retaining the words for final review. Only **Submit check-in** saves the visit. Ask to hear a report or prepare a private request to the assigned doctor.
+- **Medicine access:** say “Show low stock”, open authorized cases or discussions, and speak into message forms. Review and send explicitly. No carrier call or stock reservation is implied.
 
-Install Flow, sign in and finish its microphone and platform permission setup before first use. Ayuvox focuses the editable field when you open Talk. The Flow shortcut, keyboard or bubble starts dictation. [Wispr Flow setup and dictation](https://docs.wisprflow.ai/articles/6409258247-starting-your-first-dictation)
+**Continue the conversation** returns to listening after ordinary page navigation. Clarification turns retain bounded conversation context. Close, hide the app or start typing to interrupt a recording; the microphone tracks are released. Audio analysis runs locally only to detect pauses. Supported provider APIs transcribe the speech; Ayuvox does not implement speech recognition. A recording is held in memory, limited to 60 seconds / 4 MiB, and sent to a same-origin server endpoint. Provider keys remain on the server.
 
-## Reviewed conversations
+Typing, editing and optional operating-system dictation remain available. Speak controls are available in doctor instructions, check-ins, guided intake and editable report/message forms. Clinical changes, consent, messages and final submissions retain their existing explicit review controls.
 
-- **Doctor.** Dictate a patient question, monitoring schedule, or clinical instruction. Review the selected patient and proposed plan. Approving a version activates monitoring subject to consent.
-- **Patient.** Consent to the synthetic check-in, hear or read each approved question, and dictate into the answer field. Review the text before advancing. The final review screen submits the conversation. A custom question preserves the clinician’s wording.
-- **Medicine access.** Open an authorized case or discussion, dictate into the message field, review it, and send. The application records the request or reply in the case history.
+## Providers
 
-Talk, guided intake, approved check-ins and message fields all use Flow’s normal operating-system text insertion. Keyboard editing and pasting are available in those fields. Only confirmed text enters interpretation or clinical submission. A written answer or question remains visible when playback is unavailable.
+The current MVP uses Gemini for transcription, task interpretation and spoken output, with the saved server-side key. Common navigation uses local routing to avoid an unnecessary model request. The schema-validated task module can only suggest role-allowed navigation or a review form. It cannot save clinical data, prescribe or place telephone calls. Unknown patients require clarification.
 
-## Spoken output
+The configured defaults are Gemini 3.5 Flash-Lite for transcription/task interpretation and Gemini 3.8 Flash-Lite TTS for generated spoken output. Speech playback accepts the provider's WAV response. If hosted playback fails, an installed matching device voice can read the visible text, with the source identified. Provider and model selection can be configured server-side. OpenAI remains an optional adapter; its previously configured project had no API credit. There is no silent model-provider failover.
 
-Choose English, Hindi or Bengali. When the service is configured, Gemini generates speech from the app’s reply or report text. Ayuvox identifies the active output source. On supported devices, an available matching device voice can read the same text when hosted playback is unavailable. Use the written report to follow the links to individual observations and their source statements.
+Wispr's remote MCP exposes saved meeting material rather than a live browser microphone. It is not required for the app's main voice flow.
 
 ## Verification
 
-The integration tests simulate text insertion, clarification responses and audio playback. They exercise the real app, HTTP handlers and synthetic store. On an actual demonstration device, dictate one sentence with Flow, verify its text in the correct field, and listen to the returned reply in each required language. [Verification instructions](TESTING.md)
-
-The deployed assistant selection is OpenAI for free-form task interpretation, with Gemini retained for spoken playback. Wispr Flow supplies incoming dictation through its official desktop shortcut or mobile keyboard/Bubble. There is no live Wispr browser SDK or microphone bridge in this app. Ordinary navigation uses local routing first to reduce provider requests. Unknown or ambiguous people require clarification. The assistant does not place carrier calls or book confirmed appointments through these commands.
+Automated microphone and provider responses exercise recording, transcript routing, reviewed report persistence, Hindi check-in progression and medication-inventory navigation. Unit tests cover pause completion, cancellation, consent, codec selection, WAV playback and access boundaries. A local browser check observed the real microphone enter Listening and return to the dashboard on close. Physical human speech accuracy and iPhone/Android behavior still need device testing. Generated-audio provider checks are recorded separately in [TESTING.md](TESTING.md).

@@ -1,5 +1,5 @@
-import {focusFlow,flowWords,flowGuide} from './input-method.mjs';
-import {speak, stopVoice} from '../voice/browser.mjs';
+import {focusFlow,flowWords,requestVoiceConsent} from './input-method.mjs';
+import {speak, stopVoice,listen,finishListening,voiceCapabilities} from '../voice/browser.mjs';
 import {icon} from './icons.mjs';
 import {continuousTalkEnabled,setContinuousTalk,preferredTalkLanguage, setTalkLanguage, spokenFeedbackEnabled, setSpokenFeedback, talkExamples, talkHelp} from './spoken-replies.mjs';
 
@@ -154,7 +154,7 @@ export function openTalk(context) {
   closeActive?.();
   stopVoice();
   const trigger=document.activeElement, scope=context.scope || 'default';
-  let lang=preferredTalkLanguage(context.language,scope), closed=false, pending=null;
+  let lang=preferredTalkLanguage(context.language,scope), closed=false, pending=null, recording=null, phase='idle';
   const history=[];
   const sheet=document.createElement('dialog');
   sheet.id='ayuvox-talk';
@@ -162,19 +162,19 @@ export function openTalk(context) {
   sheet.setAttribute('aria-labelledby','talk-title');
   sheet.innerHTML=`<div class="talk-body">
     <header class="talk-heading"><h2 id="talk-title">Talk to Ayuvox</h2><button type="button" class="talk-close" data-talk="cancel" aria-label="Close">${icon('close',20)}</button></header>
-    <div class="talk-tools"><strong>Wispr Flow</strong><label class="talk-lang"><span id="talk-language-label"></span><select id="talk-language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option></select></label></div>
+    <div class="talk-tools"><strong>Ayuvox</strong><label class="talk-lang"><span id="talk-language-label"></span><select id="talk-language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option></select></label></div>
     <p id="talk-question" class="aside-note" role="status" hidden></p>
-    <label class="talk-label" for="talk-input"></label><textarea id="talk-input" rows="3" maxlength="4000" aria-describedby="talk-method"></textarea>
+    <div class="talk-voice-control"><button type="button" class="talk-record" data-talk="record" aria-label="Speak">${icon('mic',28)}</button><span id="talk-mic-label"></span></div><label class="talk-label" for="talk-input"></label><textarea id="talk-input" rows="3" maxlength="4000" aria-describedby="talk-method"></textarea>
     <p class="talk-note" id="talk-method"></p><p class="talk-examples"></p>
     <div class="talk-audio-tools"><label><input id="talk-feedback" type="checkbox"> <span id="talk-feedback-label"></span></label><label><input id="talk-continuous" type="checkbox"> <span id="talk-continuous-label"></span></label><button type="button" data-talk="help-audio" class="talk-text-link"></button></div>
     <p id="talk-status" role="status" aria-live="polite"></p>
-    <div class="talk-tools"><a href="${flowGuide}" target="_blank" rel="noopener noreferrer" id="talk-setup"></a><button class="talk-submit" type="button" data-talk="continue"></button></div></div>`;
+    <div class="talk-tools"><button class="talk-submit" type="button" data-talk="continue"></button></div></div>`;
   document.body.append(sheet);
   const el=sel=>sheet.querySelector(sel);
   const input=el('#talk-input'), select=el('#talk-language'), status=el('#talk-status'), question=el('#talk-question');
   const proceed=el('[data-talk=continue]'), feedback=el('#talk-feedback'), continuous=el('#talk-continuous');
   const say=(en,hi,bn)=>({en,hi,bn})[lang];
-  const sync=()=>{proceed.disabled=!!pending || !input.value.trim();};
+  const sync=()=>{proceed.disabled=!!pending || !!recording || !input.value.trim();};
   function update(){
     const w=flowWords(lang);
     sheet.lang=lang;
@@ -187,13 +187,15 @@ export function openTalk(context) {
     el('#talk-feedback-label').textContent=w.output;
     el('#talk-continuous-label').textContent=say('Continue the conversation','बातचीत जारी रखें','কথা চালিয়ে যান');
     el('[data-talk=help-audio]').textContent=w.examples;
-    el('#talk-setup').textContent=w.guide;
+    el('#talk-mic-label').textContent=phase==='listening'?w.finish:w.focus;
+    el('[data-talk=record]').setAttribute('aria-label',phase==='listening'?w.finish:w.focus);
     const example=talkExamples[context.role]?.[lang]?.[0];
     el('.talk-examples').textContent=example && question.hidden?say('Try','उदाहरण','উদাহরণ')+' “'+example+'”':'';
     proceed.textContent=w.submit;
     sync();
   }
   function interrupt(){
+    recording?.abort();recording=null;phase='idle';sheet.dataset.phase=phase;
     pending?.abort();
     pending=null;
     stopVoice();
@@ -220,7 +222,7 @@ export function openTalk(context) {
   }
   async function submit(){
     const text=input.value.trim();
-    if(closed || pending || !text || document.hidden)return;
+    if(closed || pending || recording || !text || document.hidden)return;
     if(/^(?:stop|stop listening|end conversation|pause|बस|बंद करो|बातचीत बंद करो|रुक जाओ|থামো|বন্ধ করো)[.!। ]*$/i.test(text)){close();return;}
     stopVoice();
     const request=new AbortController();
@@ -247,6 +249,7 @@ export function openTalk(context) {
         update();
         focusFlow(input);
         if(feedback.checked)await readReply(reply);
+        if(!closed&&continuous.checked&&!document.hidden)void record();
         return;
       }
       const again=continuous.checked;
@@ -263,6 +266,26 @@ export function openTalk(context) {
       if(pending===request){pending=null;sheet.removeAttribute('aria-busy');sync();}
     }
   }
+  async function record(){
+    if(closed||document.hidden||pending)return;
+    if(recording){finishListening();return;}
+    stopVoice();
+    if(!context.voiceHosted||!voiceCapabilities(lang).hosted){status.textContent=say('Microphone recording is unavailable here. You can type below.','यहाँ माइक उपलब्ध नहीं है। नीचे लिख सकते हैं।','এখানে মাইক উপলব্ধ নয়। নিচে লিখতে পারেন।');focusFlow(input);return;}
+    const controller=new AbortController();recording=controller;
+    try{
+      if(!await requestVoiceConsent(scope,context.voiceProvider,lang,controller.signal))return;
+      if(closed||controller.signal.aborted)return;
+      phase='starting';sheet.dataset.phase=phase;status.textContent=say('Opening microphone…','माइक खोल रहा हूँ…','মাইক চালু হচ্ছে…');sync();
+      const text=await listen(lang,{provider:'hosted',consent:true,signal:controller.signal,
+        onReady:()=>{phase='listening';sheet.dataset.phase=phase;status.textContent=flowWords(lang).listening;update()},
+        onProcessing:()=>{phase='processing';sheet.dataset.phase=phase;status.textContent=flowWords(lang).processing;update()}});
+      if(closed||controller.signal.aborted)return;
+      recording=null;phase='idle';sheet.dataset.phase=phase;input.value=text;update();
+      await submit();
+    }catch(error){if(!closed&&error.name!=='AbortError'){status.textContent=error.message;focusFlow(input)}}
+    finally{if(recording===controller)recording=null;if(!closed&&!recording){phase='idle';sheet.dataset.phase=phase;update()}}
+  }
+  el('[data-talk=record]').addEventListener('click',record);
   input.addEventListener('input',()=>{interrupt();status.textContent=input.value.trim()?flowWords(lang).entered:'';});
   input.addEventListener('keydown',event=>{if(event.key==='Enter' && !event.shiftKey && !event.isComposing){event.preventDefault();void submit();}});
   proceed.addEventListener('click',submit);
@@ -280,6 +303,6 @@ export function openTalk(context) {
   closeActive=close;
   update();
   sheet.showModal();
-  focusFlow(input);
+  if(context.voiceHosted)void record();else focusFlow(input);
   return close;
 }

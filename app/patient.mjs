@@ -1,5 +1,5 @@
 import {reviewedNotes} from './voice-tasks.mjs';
-import {flowWords,focusFlow} from './input-method.mjs';
+import {flowWords,focusFlow,captureField} from './input-method.mjs';
 import {clinicalRecord,labs} from './records.mjs';
 import {persistDraft} from './drafts.mjs';
 import {appState as s,h,icon,btn,box,kv,list,date,lang,tag,heading,activeProtocol,modal,empty,fail} from './ui.mjs';
@@ -68,7 +68,14 @@ export function renderQuestion(){
  });
  focusFlow(field);
 }
-export function focusAnswer(){stopVoice();focusFlow(document.querySelector('#answer'));}
-export function playQuestion(){const c=s.checkin;return c&&!c.review?speak(questionLabel(c.plan.questions[c.position]),chosen):Promise.resolve()}
+export function focusAnswer(auto=false){
+ const c=s.checkin,field=document.querySelector('#answer');if(!c||c.review||!field)return;
+ return captureField(field,{scope:s.session.scope,provider:s.session.voiceProvider,enabled:s.session.voiceHosted,lang:chosen,button:document.querySelector('[data-act=focusAnswer]'),onStatus:text=>{const help=document.querySelector('#answerHelp');if(help)help.textContent=text},onText:()=>{if(auto&&s.checkin===c&&field.isConnected)nextQuestion()}});
+}
+export async function playQuestion(){
+ const c=s.checkin;if(!c||c.review)return;
+ try{await speak(questionLabel(c.plan.questions[c.position]),chosen)}catch(e){if(e.name==='AbortError')return;fail(e.message)}
+ if(s.checkin===c&&!c.review&&document.querySelector('#answer')&&!document.hidden&&s.session.voiceHosted)await focusAnswer(true);
+}
 export function nextQuestion(skip=false){const c=s.checkin;if(!c)return;const answer=document.querySelector('#answer').value.trim();if(!skip&&!answer)throw new Error(w().edit);if(skip)delete c.answers[c.position];else c.answers[c.position]=answer;stopVoice();if(c.position+1===c.plan.questions.length)c.review=true;else c.position++;renderQuestion();if(!c.review)void playQuestion().catch(e=>{if(e.name!=='AbortError')fail(e.message)})}
 export function visitAction(){const c=s.checkin;const turns=c.plan.questions.flatMap((q,i)=>c.answers[i]?[{question:q.text,answer:c.answers[i]}]:[]);if(!turns.length)throw new Error('Answer at least one question before submitting.');return {type:'conversation',patientId:c.patientId,protocolId:c.plan.id,language:c.language,turns}}

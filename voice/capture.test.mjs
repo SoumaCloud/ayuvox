@@ -1,7 +1,7 @@
 import {test,afterEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {listen,stopVoice,finishListening,voiceCapabilities} from './browser.mjs';
-const bindings=['MediaRecorder','navigator','fetch','isSecureContext'];
+const bindings=['MediaRecorder','navigator','fetch','isSecureContext','AudioContext','setInterval','clearInterval'];
 const originals=new Map(bindings.map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
 afterEach(()=>{stopVoice();for(const [k,desc] of originals){if(desc)Object.defineProperty(globalThis,k,desc);else delete globalThis[k]}});
 const set=(key,value)=>Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});
@@ -49,4 +49,17 @@ test('oversized recording is discarded without upload',async()=>{
 test('an upload failure never restarts recording or submits text',async()=>{
  const d=fakeDevice({response:{language:'bn',text:''}});const turn=listen('bn',{provider:'hosted',consent:true});
  await tick();finishListening();await assert.rejects(turn,/No usable transcript/);assert.equal(d.calls.length,1);assert.equal(d.opened(),1);
+});
+
+test('a spoken turn finishes after silence, never before speech, and releases audio analysis',async t=>{
+ const d=fakeDevice({response:{text:'Show patients',language:'en'}});let meter,now=0,amplitude=128,closed=false,disconnected=false;
+ t.mock.method(Date,'now',()=>now);
+ set('setInterval',fn=>{meter=fn;return 42});set('clearInterval',()=>{});
+ set('AudioContext',class{constructor(){this.state='running'}resume(){return Promise.resolve()}close(){closed=true;return Promise.resolve()}createMediaStreamSource(){return {connect(){},disconnect(){disconnected=true}}}createAnalyser(){return {fftSize:2048,getByteTimeDomainData(data){data.fill(amplitude)}}}});
+ const turn=listen('en',{provider:'hosted',consent:true});await tick();
+ now=5000;meter();assert.equal(d.calls.length,0,'silence did not submit');
+ amplitude=140;for(let i=0;i<4;i++){now+=100;meter()}
+ amplitude=128;now+=1000;meter();assert.equal(d.calls.length,0,'short pause did not submit');
+ now+=1000;meter();assert.equal(await turn,'Show patients');
+ assert.equal(d.calls.length,1);assert.equal(d.track.stopped,true);assert.equal(closed,true);assert.equal(disconnected,true);
 });

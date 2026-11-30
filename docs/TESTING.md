@@ -72,9 +72,9 @@ The two mobile metadata tests passed. The built Worker also served its app entry
 
 ## Device checks for a live demonstration
 
-1. Focus the clinician command field, dictate with the installed Wispr Flow shortcut and verify that the reviewed instruction matches what was spoken.
-2. Select English, Hindi or Bengali in the patient app on the demonstration device. Play a question, dictate a fictional answer with Flow, confirm the inserted text, and submit.
-3. Turn off Flow’s microphone access on a test device, verify that the field can still be edited, then restore permission. Interrupt playback on that device and retry. Confirm local language voice availability on each device used at the event.
+1. Tap Talk to Ayuvox, enable voice and allow microphone access. Speak a fictional instruction, pause or tap Finish, and verify the transcript and resulting dashboard action.
+2. Select English, Hindi or Bengali in the patient app. Start a consented check-in, hear the question, speak a fictional answer, and verify progression. Review all answers before submitting.
+3. Deny browser microphone access on a test device and verify that the field can still be edited. Restore permission to repeat the recording. Interrupt playback on that device and retry. Confirm local language voice availability on each device used at the event.
 4. Open the individual weekly report, listen, and follow one evidence link. Open the portfolio briefing and verify that it uses only the clinician's assigned patients.
 
 Physical microphone accuracy, actual Wispr dictation, audible playback, regional voice availability and provider latency require device testing. The optional telephone adapter was exercised with signed provider fixtures, including scheduled dispatch reservation, confirmation, refusal and withdrawal. Physical telephone delivery and external pharmaceutical submission were not tested.
@@ -85,8 +85,17 @@ The output adapter has regression coverage for a matching installed speech voice
 
 ## Gemini provider checks
 
-An earlier provider check authenticated with Gemini. Generated-audio tests at that time exercised English, Hindi and Bengali speech and transcription using Gemini 3.8 Flash-Lite TTS and Gemini 3.5 Flash-Lite. These were short synthetic samples. A proper name varied in one English transcript, so reviewed text remains important. The tests do not establish human microphone accuracy, clinical extraction accuracy or guaranteed latency. Incoming dictation in the current app uses Wispr Flow. Historical provider regression tests cover exact transcript forwarding, original-script output, consent, malformed audio and sanitized errors.
+An earlier provider check authenticated with Gemini. Generated-audio tests at that time exercised English, Hindi and Bengali speech and transcription using Gemini 3.8 Flash-Lite TTS and Gemini 3.5 Flash-Lite. These were short synthetic samples. A proper name varied in one English transcript, so reviewed text remains important. The tests do not establish human microphone accuracy, clinical extraction accuracy or guaranteed latency. The current app uses direct browser recording and the Gemini transcription endpoint. Historical provider regression tests cover exact transcript forwarding, original-script output, consent, malformed audio and sanitized errors.
 
-## Wispr task and patient report handoff
+## Task and patient report handoff
 
 The task planner is configured explicitly for OpenAI or Gemini. Its tests mock model responses and verify role scoping, exact roster matching and clarification, and no mutation from model output. Reviewed clinician notes preserve the original dictation and separate approved wording. A patient can explicitly attach a current server-generated report to a private request for their doctor. Programme staff cannot read the report or clinician notes. The live OpenAI task request returned HTTP 402 because API credits were unavailable.
+
+
+## Direct in-app voice update — 30 November 2026
+
+`tests/direct-voice.mjs` simulates a MediaRecorder microphone and transcription responses while exercising real application routing, clinician note review/save, SQLite persistence, a Hindi patient answer advancing to the next spoken question, programme inventory navigation and track cleanup. No speech-recognition browser service or Wispr application is used. Existing keyboard/OS insertion tests remain regression coverage for manual editing.
+
+Unit coverage adds locally detected end-of-turn pauses and Gemini WAV playback. The loopback HTTP workflow passed with session isolation, evidence, role authorization, consent withdrawal and patient-verified resolution. A local in-app browser check observed the microphone enter Listening and closing return to the dashboard. This does not establish human speech accuracy or physical phone compatibility.
+
+The final unit suite passed 107/107 checks. A live Gemini round trip generated a WAV for “Prepare a report for Ananya Sen. She reports better sleep.”, transcribed the exact sentence, and returned `draftNote` for patient p1. This was provider-generated synthetic audio, not a human microphone recording.

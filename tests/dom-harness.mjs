@@ -44,7 +44,7 @@ globalThis.fetch=async(path,options={})=>{
   return response;
 };
 
-let recordingRequests=0;
+let recordingRequests=0,directVoice=false;
 for(const device of new Set([globalThis.navigator,win.navigator])){
   Object.defineProperty(device,'mediaDevices',{configurable:true,value:{getUserMedia(){
     recordingRequests++;
@@ -128,9 +128,27 @@ export async function launch(){
 }
 export function teardown(){
   try{
-    assert.equal(recordingRequests,0,'browser microphone permission requested');
+    if(!directVoice)assert.equal(recordingRequests,0,'browser microphone permission requested');
     assert.equal(recognition,undefined,'browser recognition started');
-    assert.ok(!requests.some(r=>r.path==='/api/voice/transcribe'||r.path==='/api/voice/session'),'speech-input provider requested');
+    if(!directVoice)assert.ok(!requests.some(r=>r.path==='/api/voice/transcribe'||r.path==='/api/voice/session'),'speech-input provider requested');
   }finally{db.close();win.close();}
 }
 export {win,recognition,select,text,until,click,role,sheet,spoken,talk,requests,cancelPartialCommand,flowInsert};
+
+// Device capture and speech responses are simulated; the app, reviewed saves and database remain real.
+export function configureDirectVoice(){
+ directVoice=true;const transcripts=[],clips=[],tracks=[];let recorder;
+ Object.defineProperty(globalThis.navigator,'mediaDevices',{configurable:true,value:{async getUserMedia(){recordingRequests++;const track={stopped:false,stop(){this.stopped=true}};tracks.push(track);return {getTracks:()=>[track],getAudioTracks:()=>[track]}}}});
+ globalThis.MediaRecorder=class{static isTypeSupported(mime){return mime==='audio/mp4'}constructor(){this.state='inactive';recorder=this}start(){this.state='recording'}stop(){this.state='inactive';queueMicrotask(()=>{this.ondataavailable?.({data:new Blob(['recorded voice'])});this.onstop?.()})}};
+ const baseFetch=globalThis.fetch;
+ globalThis.fetch=async(path,options={})=>{
+  if(path==='/api/voice/transcribe'){
+   assert.equal(options.body.get('consent'),'true');assert.ok(options.body.get('audio').size);const language=options.body.get('language');
+   const words=transcripts.shift();assert.ok(words,'a recording must have a test transcript');clips.push({text:words,language});return Response.json({text:words,language});
+  }
+  const r=await baseFetch(path,options);
+  if(path==='/api/session'){const data=await r.json();return Response.json({...data,voiceHosted:true,voiceProvider:'gemini'})}
+  return r;
+ };
+ return {transcripts,clips,tracks,recording:()=>recorder?.state==='recording',opens:()=>recordingRequests};
+}

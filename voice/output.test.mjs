@@ -65,3 +65,9 @@ test('missing configuration and invalid provider audio fail visibly without devi
  assert.equal(voiceCapabilities('hi').synthesis,false);await assert.rejects(speak('नमस्ते','hi'),/OpenAI/);assert.equal(sent.length,0);
  configureVoiceOutput({enabled:true,scope:'bad-audio'});const p=speak('Test');choose('allow');await assert.rejects(p,/loaded/);assert.equal(players[0].started,0);
 });
+
+test('Gemini WAV replies play through the hosted output rather than a format-error fallback',async t=>{
+ const {choose,sent,players}=mocks(t,{body:'audio/wav'});configureVoiceOutput({enabled:true,scope:'gemini-wav',provider:'gemini'});
+ const reply=speak('নমস্কার','bn');choose('allow');await tick();
+ assert.equal(sent.length,1);assert.equal(players[0].started,1);players[0].onended();await reply;
+});
