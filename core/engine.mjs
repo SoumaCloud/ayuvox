@@ -100,7 +100,9 @@ function compileDraft(state,s,a,at) {
   const instruction=text(a.instruction,3000,'monitoring instruction');
   const draft=compile(instruction);
   const version=1+Math.max(0,...state.protocols.filter(p=>p.patientId===patient.id).map(p=>p.version));
-  state.protocols.unshift({...draft,id:globalThis.crypto.randomUUID(),at,patientId:patient.id,instruction,version,status:'draft',createdBy:s.userId});
+  const plan={...draft,id:globalThis.crypto.randomUUID(),at,patientId:patient.id,instruction,version,status:'draft',createdBy:s.userId};
+  state.protocols.unshift(plan);
+  return plan;
 }
 function reschedule(state,s,a,at) {
   requireRole(s,'doctor');
@@ -117,15 +119,24 @@ function reschedule(state,s,a,at) {
 function approve(state,s,a,at){
   requireRole(s,'doctor');const p=getRow(state.protocols,a.protocolId);
   const patient=getPatient(state,s,p.patientId);
-  if(!patient.consent.monitoring) fail('Monitoring consent is required.',403);
   if(p.status!=='draft'||p.missing.length) fail('Only a complete draft can be approved.',409);
   const others=state.protocols.filter(x=>x.patientId===p.patientId&&x.id!==p.id);
   if(others.some(x=>x.version>p.version&&x.approvedAt))fail('A newer protocol has already been approved.',409);
+  // A clinician may approve before the patient consents; the plan then activates only when monitoring consent is granted.
+  if(!patient.consent.monitoring){
+    if(a.pendingConsent!==true||p.scheduleRevisionOf)fail('Monitoring consent is required.',403);
+    p.clinicianApproval={by:s.userId,at};return;
+  }
+  activate(state,p,s.userId,at);
+}
+function activate(state,p,by,at){
+  const others=state.protocols.filter(x=>x.patientId===p.patientId&&x.id!==p.id);
   const source=p.scheduleRevisionOf?getRow(others,p.scheduleRevisionOf):null;
   if(source && (!['active','paused'].includes(source.status)||Date.parse(source.endsAt)<=Date.parse(at)))fail('The original protocol has changed or expired.',409);
   const inheritedStatus=source?.status;
   for(const x of others)if(['active','paused'].includes(x.status))x.status='superseded';
-  Object.assign(p,{status:inheritedStatus||'active',approvedBy:s.userId,approvedAt:at,startsAt:source?.startsAt||at,endsAt:source?.endsAt||new Date(Date.parse(at)+p.duration*DAY).toISOString()});
+  delete p.clinicianApproval;
+  Object.assign(p,{status:inheritedStatus||'active',approvedBy:by,approvedAt:at,startsAt:source?.startsAt||at,endsAt:source?.endsAt||new Date(Date.parse(at)+p.duration*DAY).toISOString()});
 }
 function control(state,s,a) {
   requireRole(s,'doctor');const p=getRow(state.protocols,a.protocolId),patient=getPatient(state,s,p.patientId);
@@ -172,6 +183,9 @@ function consent(state,s,a,at){
   }
   p.consent={monitoring:a.monitoring,sharing:a.sharing,updatedAt:at};
   if(!a.monitoring)for(const plan of state.protocols)if(plan.patientId===p.id&&plan.status==='active')plan.status='paused';
+  // Newest clinician-approved draft starts once the patient grants monitoring consent.
+  const approved=a.monitoring&&state.protocols.find(x=>x.patientId===p.id&&x.status==='draft'&&x.clinicianApproval&&!x.missing.length);
+  if(approved&&!state.protocols.some(x=>x.patientId===p.id&&x.version>approved.version&&x.approvedAt))activate(state,approved,approved.clinicianApproval.by,at);
   if(!a.sharing)withdrawRequests(state,p.id,at);
   if(!a.sharing)for(const c of state.concerns)if(c.patientId===p.id&&['assigned','acknowledged','in_review','verification_pending'].includes(c.status)){
     c.status='reported';c.assignee='Clinician';c.history.push({at,status:'reported',note:'Sharing consent withdrawn.',actor:'patient'});
@@ -214,7 +228,10 @@ export function execute(current,session,action){
     case 'enroll':{
       requireRole(session,'doctor');
       const patientId=enrollPatient(state,session,action,at);
-      if(action.instruction!=null && action.instruction!=='') compileDraft(state,session,{patientId,instruction:action.instruction},at);
+      if(action.instruction!=null && action.instruction!==''){
+        const plan=compileDraft(state,session,{patientId,instruction:action.instruction},at);
+        if(action.approvePlan===true)approve(state,session,{protocolId:plan.id,pendingConsent:true},at);
+      }
       break;
     }
     case 'editPatient':{

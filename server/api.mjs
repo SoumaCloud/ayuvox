@@ -1,5 +1,6 @@
 import {assistantProvider,interpretCareTask,taskPlannerConfigured} from './task-planner.mjs';
 import {voiceProvider} from './gemini.mjs';
+import {context as assistantContext,understand,respond,geminiModel} from './assistant.mjs';
 import {speechConfigured,renderSpeech} from './speech.mjs';
 import {hostedDictationConfigured,transcribeRecording} from './transcription.mjs';
 import {telephoneEnabled,telephoneGateway,telephonePreferences} from './telephone.mjs';
@@ -119,6 +120,37 @@ export async function api(req,env) {
     }
     if(!snapshot)throw problem(404,'Workspace unavailable.');
     if(path==='/api/workspace' && !post)return json(project(snapshot.state,session));
+    if(path==='/api/assistant'&&post){
+      if(!ROLES.includes(session.role)||snapshot.state.synthetic!==true)throw problem(403,'Synthetic role workspace required.');
+      if(typeof body.text!=='string'||!body.text.trim()||body.text.length>3000)throw problem(400,'Say or type up to 3,000 characters.');
+      if(!['en','hi','bn'].includes(body.language))throw problem(400,'Choose English, Hindi or Bengali.');
+      if(typeof body.requestId!=='string'||!/^[a-zA-Z0-9_-]{8,100}$/.test(body.requestId))throw problem(400,'A request ID is required.');
+      const receipt=s=>s.assistant?.[session.userId]?.receipts?.find(r=>r.id===body.requestId);
+      // A retried utterance returns the original outcome instead of executing again.
+      const prior=receipt(snapshot.state);
+      if(prior)return json({...prior.response,replayed:true,view:project(snapshot.state,session)});
+      if(!await demo.voiceQuota('assistant:'+session.tenantId+':'+session.userId,30))throw problem(429,'Too many requests. Try again shortly.');
+      const ctx=assistantContext(snapshot.state,session,body.patientId);
+      // Quota is charged only when the rules could not place the utterance and the model is actually called.
+      // Same consent rule as transcription: a patient's words reach the provider only with monitoring consent.
+      const consented=session.role!=='patient'||snapshot.state.patients.some(p=>p.id===session.patientId&&p.consent.monitoring);
+      const model=planner&&consented&&assistantProvider(env)==='gemini'?async(...args)=>{
+        if(!await demo.voiceQuota('interpret:'+session.tenantId+':'+session.userId,20)||(!live&&!await demo.voiceQuota('demo-interpret-global',120,3600000)))throw problem(429,'The language model limit was reached; try a simpler phrase.');
+        return geminiModel(...args);
+      }:null;
+      const heard=await understand(body.text,ctx,{env,signal:req.signal,model});
+      let current=snapshot;
+      for(let i=0;i<4;i++){
+        const again=receipt(current.state);
+        if(again)return json({...again.response,replayed:true,view:project(current.state,session)});
+        const {state:next,response}=respond(current.state,session,heard,{language:body.language,selectedPatientId:body.patientId,env,live});
+        const memory=next.assistant[session.userId];
+        memory.receipts=[...(memory.receipts||[]).slice(-19),{id:body.requestId,response}];
+        if(await store.save(session.tenantId,current.revision,next))return json({...response,view:project(next,session)});
+        current=await store.read(session.tenantId);
+      }
+      throw problem(409,'The workspace changed. Please say that again.');
+    }
     if(path==='/api/voice/interpret'&&post){
       if(!planner)throw problem(503,'Task interpretation is not configured.');
       if(!ROLES.includes(session.role)||snapshot.state.synthetic!==true)throw problem(403,'Synthetic role workspace required.');

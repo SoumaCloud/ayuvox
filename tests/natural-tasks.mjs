@@ -1,6 +1,6 @@
 // AI intent and Flow insertion are simulated; review, storage and role projection are real.
 import assert from 'node:assert/strict';
-import {launch,teardown,select,until,click,role,talk,win,requests} from './dom-harness.mjs';
+import {launch,teardown,select,until,click,role,talk,converse,win,requests} from './dom-harness.mjs';
 const originalFetch=globalThis.fetch;
 const instruction='Draft a report for Ananya Sen. She reports better sleep and wants to discuss her refill.';
 try{
@@ -12,23 +12,21 @@ try{
   if(path==='/api/voice/interpret')return Response.json({type:'draftNote',patientId:'p1',language:'en',text:instruction});
   return originalFetch(path,options);
  };
- await launch();await talk(instruction,{osInsertion:true});
- await until('report review form',()=>select('#clinicianNoteForm'));
- const before=requests.filter(r=>r.path==='/api/action').length;
- select('#noteReviewed').checked=true;
- await click('#clinicianNoteForm button[type=submit]');
- await until('report saved',()=>!select('dialog[open] #clinicianNoteForm'));
- assert.equal(requests.filter(r=>r.path==='/api/action').length,before+1);
+ await launch();
+ const [readback]=await converse(instruction);
+ assert.match(readback,/Report for Ananya Sen: “She reports better sleep and wants to discuss her refill\.”/);
+ assert.equal((await(await fetch('/api/workspace')).json()).clinicianNotes.filter(n=>n.patientId==='p1').length,0,'nothing is saved before spoken approval');
+ await converse('Yes, save it');
+ await until('report saved and conversation closed',()=>!select('#ayuvox-talk'));
  const data=await(await fetch('/api/workspace')).json();
  assert.equal(data.clinicianNotes[0].sourceText,instruction);
  await role('patient');
- assert.ok(document.querySelector('#main').textContent.includes(instruction));
- await talk('I want to talk to my doctor',{osInsertion:true});
- await until('patient report offered',()=>select('#includeDoctorReport'));
- const message=select('#supportNote');message.value='Please review my report and contact me.';
- message.dispatchEvent(new win.InputEvent('input',{bubbles:true,inputType:'insertText'}));
- await click('[data-act=sendDiscussion]');
- await until('report request persisted',()=>requests.some(r=>r.path==='/api/action'&&r.payload?.type==='discussionRequest'&&r.status===200));
+ assert.ok(document.querySelector('#main').textContent.includes('She reports better sleep and wants to discuss her refill.'));
+ const [ask,confirm]=await converse('I want to talk to my doctor','Please review my report and contact me.');
+ assert.match(ask,/What would you like me to tell your doctor/);
+ assert.match(confirm,/with your latest report attached/);
+ await converse('yes');
+ await until('report request persisted',()=>!select('#ayuvox-talk'));
  const own=await(await fetch('/api/workspace')).json();
  const request=own.supportRequests.find(r=>r.topic==='Please review my report and contact me.');
  assert.ok(request.report.evidenceIds.length);

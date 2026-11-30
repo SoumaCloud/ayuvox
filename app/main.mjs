@@ -80,32 +80,29 @@ function openCheckin(language){
 }
 let conversationPatientId=null;
 const care=careConversation({state:s,act,language:dashboardLanguage,spoken:()=>spokenFeedbackEnabled(s.session.scope),talk,checkin:openCheckin});
+let assistantLog=[],assistantRetry=null;
+// Every utterance goes to the server's conversational executor, which keeps the pending task between turns.
 async function interpretTask(text,context){
- // Explicit enrollment is unambiguous even when the same sentence asks for a dashboard or calls.
- // Start the missing-details interview rather than making a model reinterpret this supported entry point.
- if(context.role==='doctor')try{const entry=resolveTalk(text,context);if(entry.type==='enroll')return entry}catch{}
- // Common read-only routes work without spending an AI request.
- const changes=/\b(?:make|create|draft|prepare|change|update|record|add|new)\b|बन|जोड़|बदल|तैयार|লিখ|তৈরি|বদল/i.test(text);
- if(!changes){
-  try{
-   const quick=roleIntent(text,context)||resolveTalk(text,context);
-   if(['home','patient','patients','labs','report','read','reports','sharing','inventory','lowStock','daySchedule','cases','followups','askDoctor','checkin'].includes(quick.type))return quick;
-  }catch{}
- }
- const history=(context.history||[]).reduce((pairs,turn,index,all)=>{
-  if(turn.role==='user')pairs.push({text:turn.text,question:all[index+1]?.role==='assistant'?all[index+1].text:''});
-  return pairs;
- },[]).slice(-4);
- return request('voice/interpret',{text,language:context.language,patientId:context.patientId,history},{},context.signal);
+ const requestId=assistantRetry?.text===text?assistantRetry.key:crypto.randomUUID();
+ assistantRetry={text,key:requestId};
+ const r=await request('assistant',{text,language:context.language,patientId:context.patientId,requestId},{},context.signal);
+ assistantRetry=null;assistantLog=r.log||assistantLog;
+ if(r.view){s.data=r.view;if(r.executed)render();}
+ if(r.navigate)return {...r.navigate,text,language:r.language,reply:r.reply,log:r.log};
+ // Fall back to the existing local router for views the assistant does not cover (help, account, schedules).
+ if(!r.task&&!r.interpreted?.intents?.length)try{const local=roleIntent(text,context)||resolveTalk(text,context);if(local)return local;}catch{}
+ return {type:'clarify',reply:r.reply,language:r.language,log:r.log};
 }
 function talk(){
   const {role,scope}=s.session;
   const current=role==='patient'?s.data.patients[0]?.id:s.page==='Patient record'?s.patientId:conversationPatientId;
-  return openTalk({role,scope,roleIntent,voiceProvider:s.session.voiceProvider,voiceHosted:s.session.voiceHosted,patients:s.data.patients,patientId:current,language:dashboardLanguage(),interpret:s.session.taskPlanner?interpretTask:undefined,onNext:()=>{if(s.session.scope===scope && s.session.role===role && !document.hidden)talk();},onIntent:async ({type,patientId,text,language})=>{
+  return openTalk({role,scope,roleIntent,voiceProvider:s.session.voiceProvider,voiceHosted:s.session.voiceHosted,patients:s.data.patients,patientId:current,language:dashboardLanguage(),interpret:interpretTask,log:assistantLog,onNext:()=>{if(s.session.scope===scope && s.session.role===role && !document.hidden)talk();},onIntent:async ({type,patientId,text,language,reply})=>{
     if(s.session.scope!==scope || s.session.role!==role)return;
     if(patientId)conversationPatientId=patientId;
     if(role==='patient')chooseLanguage(language);
     render();
+    if(reply)toast(reply);
+    if(type==='doctorReport'){go(menu[role][0][0]);return sayReply(reply,language);}
     if(type==='draftNote')return noteDraft(patientId,text,language);
     if(type==='draftLab')return labDraft(patientId,text);
     if(await care.dispatch({type,patientId,text,language}))return;
@@ -150,7 +147,7 @@ function talk(){
     await navigate();
     if(s.session.scope===scope && !['enroll','report','read','checkin'].includes(type) && spokenFeedbackEnabled(scope)){
       const name=s.data.patients.find(p=>p.id===patientId)?.name;
-      await sayReply(navigationReply(type,language,name),language);
+      await sayReply(reply||navigationReply(type,language,name),language);
     }
   }});
 }

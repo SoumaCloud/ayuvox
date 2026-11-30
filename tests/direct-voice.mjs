@@ -22,11 +22,11 @@ try{
  await voice('Show my patients');await until('patient dashboard',()=>text('h1')==='Patients');
  assert.equal(device.clips[0].text,'Show my patients');assert.equal(device.tracks[0].stopped,true);
  const instruction='Prepare a report for Ananya Sen. She reports improved sleep.';
- await voice(instruction);await until('reviewed report draft',()=>select('#clinicianNoteForm'));
- assert.equal(requests.filter(r=>r.path==='/api/action').length,0,'dictation cannot save a clinical note');
- assert.equal(select('#noteOriginal').textContent.includes(instruction),true);
- select('#noteReviewed').checked=true;await click('#clinicianNoteForm button[type=submit]');
- await until('report saved explicitly',()=>!select('dialog[open] #clinicianNoteForm'));
+ device.transcripts.push(instruction);await click('[data-act=talk]');await allow();await until('microphone recording',device.recording);
+ await click('[data-talk=record]');await until('spoken readback',()=>/Shall I save it as reviewed/.test(text('#talk-question')));
+ assert.equal((await(await fetch('/api/workspace')).json()).clinicianNotes.filter(n=>n.patientId==='p1').length,0,'dictation alone cannot save a clinical note');
+ device.transcripts.push('Yes, save it');await click('[data-talk=record]');await until('approval microphone',device.recording);
+ await click('[data-talk=record]');await until('report saved by spoken approval',()=>!select('#ayuvox-talk[open]'));
  const view=await(await fetch('/api/workspace')).json();assert.equal(view.clinicianNotes[0].sourceText,instruction);
  await role('patient');
  select('#lang').value='hi';select('#lang').dispatchEvent(new win.Event('change',{bubbles:true}));

@@ -2,7 +2,11 @@
 
 Tap **Talk to Ayuvox** in a signed-in workspace. No separate dictation app, keyboard or Wispr account is required. First use explains the selected provider and asks for voice consent; the browser controls microphone permission. Speak in English, Hindi or Bengali. A pause ends a turn on browsers with audio analysis; **Finish** is always available. The recording stops before upload and the transcript appears in an editable field. Navigation runs immediately. Changes open a review form and require an explicit save.
 
-## Conversation and actions
+## Speaking naturally
+
+Tap the microphone and say what you need; you do not have to use exact phrases. Ayuvox keeps the task open across turns, asks one short question for each missing or uncertain detail, accepts corrections (“actually, seven in the evening”, “no, I meant Sunita”, “ask about sleep too”) and reads back any change before saving. Say “yes” to approve or “cancel” to discard. The conversation history is shown in the sheet and the dashboard updates as soon as a change is saved. Replies follow the language actually spoken. Forms remain available for manual editing.
+
+## Conversation and actions (manual and earlier flows)
 
 - **Doctor:** say “Show my patients”, “Prepare a report for Ananya Sen”, or “Add a patient”. Guided intake speaks each missing question, records the answer and advances. The final patient details and monitoring plan remain editable and require review and approval.
 - **Patient:** start a consented check-in, hear the approved question and speak the answer. The app proceeds to the next question, retaining the words for final review. Only **Submit check-in** saves the visit. Ask to hear a report or prepare a private request to the assigned doctor.
