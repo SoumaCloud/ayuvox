@@ -72,6 +72,7 @@ async function until(description,get){
 }
 async function click(selector){
   const el=await until('Expected enabled '+selector,()=>{const el=select(selector);return el&&!el.disabled&&el;});
+  if(el.dataset.act==='startsession'&&select('#checkinContinuous'))select('#checkinContinuous').checked=false;
   el.click();await new Promise(resolve=>setImmediate(resolve));
 }
 async function role(next){
@@ -79,6 +80,8 @@ async function role(next){
   await click('[data-act="account"]');
   await click('[data-act="switch"][data-ref="'+next+'"]');
   await until('switch to '+next,()=>!select('dialog[open]')&&select('.talk-dock')&&requests.slice(start).some(r=>r.path==='/api/login'&&r.payload.role===next)&&requests.slice(start).some(r=>r.path==='/api/workspace'&&r.status===200));
+  const current=await (await fetch('/api/session')).json();
+  win.localStorage.setItem('ayuvox-talk:'+current.scope+':continuous','off');
 }
 const sheet='#ayuvox-talk[open]';
 let spoken=0;
@@ -132,6 +135,8 @@ export async function launch(){
   enableRecognition(true);
   await import(new URL('app/main.mjs',base));
   await until('clinician greeting',()=>/Hello, (Dr Sanmay|Doctor)/.test(text('h1')));
+  const session=await (await fetch('/api/session')).json();
+  win.localStorage.setItem('ayuvox-talk:'+session.scope+':continuous','off');
 }
 export function teardown(){db.close();win.close();}
 export {win,recognition,select,text,until,click,role,sheet,spoken,talk,requests,cancelPartialCommand};

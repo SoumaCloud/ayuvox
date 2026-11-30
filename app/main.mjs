@@ -1,3 +1,4 @@
+import {localizeView} from './locale.mjs';
 import {roleIntent,conversationPanel,careConversation,playGreeting} from './conversation.mjs';
 import {spokenFeedbackEnabled,preferredTalkLanguage,setTalkLanguage,navigationReply,reportSpeech} from './spoken-replies.mjs';
 import {startGuidedIntake} from './guided-intake.mjs';
@@ -33,10 +34,10 @@ function homeContent(){
   const conversation=conversationPanel(s.data,s.session,dashboardLanguage());
   return end<0?conversation+content:content.slice(0,end+9)+conversation+content.slice(end+9);
 }
-function render(){if(!s.data||!s.session?.role)return loginView();const role=s.session.role,[name,work,initials]=roles[role];document.title=(labels[s.page]||s.page)+' · Ayuvox';
+function render(){document.documentElement.lang=s.session?.role?dashboardLanguage():'en';if(!s.data||!s.session?.role)return loginView();const role=s.session.role,[name,work,initials]=roles[role];document.title=(labels[s.page]||s.page)+' · Ayuvox';
  const nav=menu[role],n=s.data.concerns.filter(c=>c.status!=='resolved').length;
- stage.innerHTML=`<div class="frame ${s.mobile?'navopen':''}"><aside class="rail" id="sidenav">${brand}<nav class="nav" aria-label="Workspace navigation">${nav.map(([p,sym])=>`<button type="button" data-act="nav" data-ref="${h(p)}" class="${p===s.page||(p==='Patients'&&s.page==='Patient record')?'active':''}" ${p===s.page?'aria-current="page"':''}>${icon(sym)} ${h(labels[p]||p)}${p==='Concerns'&&n?`<span class="count">${n}</span>`:''}</button>`).join('')}</nav><div class="rail-end"><button class="role-btn" data-act="account"><span class="avatar">${initials}</span><span><strong>${name}</strong><small>${s.session.mode==='demo'?'Switch workspace':'Account settings'}</small></span>${icon('chevs',15)}</button></div></aside><button class="mobile-shade" data-act="menu" aria-label="Close navigation"></button><div class="desk"><header class="top"><div class="crumb"><button class="mobile-toggle" data-act="menu" aria-label="Toggle navigation" aria-expanded="${s.mobile}" aria-controls="sidenav">${icon('menu')}</button><span>${h(work)}</span>${icon('right',11)}<strong>${h(labels[s.page]||s.page)}</strong></div><div class="top-right"><span class="avatar topmark" aria-hidden="true">${initials}</span></div></header><main id="main" class="content">${homeContent()}</main></div><button type="button" data-act="talk" class="talk-dock" aria-haspopup="dialog" aria-label="Talk to Ayuvox"><span class="talk-glow">${icon('mic',19)}</span>Talk to Ayuvox</button></div>`}
-async function loadRole(){s.session=await request('session');configureVoiceOutput({enabled:s.session.voiceOutput===true,scope:s.session.scope||''});if(!s.session.role){clearDrafts();s.data=null;return render()}s.page=menu[s.session.role][0][0];s.mobile=false;s.patientId=null;s.filter='all';s.data=await request('workspace');s.checkin=restoreDraft(s.session,s.data);if(s.session.role==='patient')chooseLanguage(s.checkin?.language||s.data.patients[0]?.language||'en');render();
+ stage.innerHTML=`<div class="frame ${s.mobile?'navopen':''}"><aside class="rail" id="sidenav">${brand}<nav class="nav" aria-label="Workspace navigation">${nav.map(([p,sym])=>`<button type="button" data-act="nav" data-ref="${h(p)}" class="${p===s.page||(p==='Patients'&&s.page==='Patient record')?'active':''}" ${p===s.page?'aria-current="page"':''}>${icon(sym)} ${h(labels[p]||p)}${p==='Concerns'&&n?`<span class="count">${n}</span>`:''}</button>`).join('')}</nav><div class="rail-end"><button class="role-btn" data-act="account"><span class="avatar">${initials}</span><span><strong>${name}</strong><small>${s.session.mode==='demo'?'Switch workspace':'Account settings'}</small></span>${icon('chevs',15)}</button></div></aside><button class="mobile-shade" data-act="menu" aria-label="Close navigation"></button><div class="desk"><header class="top"><div class="crumb"><button class="mobile-toggle" data-act="menu" aria-label="Toggle navigation" aria-expanded="${s.mobile}" aria-controls="sidenav">${icon('menu')}</button><span>${h(work)}</span>${icon('right',11)}<strong>${h(labels[s.page]||s.page)}</strong></div><div class="top-right"><span class="avatar topmark" aria-hidden="true">${initials}</span></div></header><main id="main" class="content">${homeContent()}</main></div><button type="button" data-act="talk" class="talk-dock" aria-haspopup="dialog" aria-label="Talk to Ayuvox"><span class="talk-glow">${icon('mic',19)}</span>Talk to Ayuvox</button></div>`;localizeView(stage,dashboardLanguage());document.documentElement.lang=dashboardLanguage();}
+async function loadRole(){conversationPatientId=null;s.session=await request('session');configureVoiceOutput({enabled:s.session.voiceOutput===true,scope:s.session.scope||''});if(!s.session.role){clearDrafts();s.data=null;return render()}s.page=menu[s.session.role][0][0];s.mobile=false;s.patientId=null;s.filter='all';s.data=await request('workspace');s.checkin=restoreDraft(s.session,s.data);if(s.session.role==='patient')chooseLanguage(s.checkin?.language||s.data.patients[0]?.language||'en');render();
  if(spokenFeedbackEnabled(s.session.scope)&&!s.checkin)void playGreeting(s.data,s.session,dashboardLanguage(),{automatic:true});
 }
 async function changeRole(role,patientId,persona){clearDrafts();close();s.checkin=null;await request('login',{role,...(patientId?{patientId}:persona?{demoPersona:persona}:{})});await loadRole()}
@@ -75,12 +76,16 @@ function openCheckin(language){
   if(s.checkin&&!s.checkin.restored)return renderQuestion();
   return startIntro();
 }
+let conversationPatientId=null;
 const care=careConversation({state:s,act,language:dashboardLanguage,spoken:()=>spokenFeedbackEnabled(s.session.scope),talk,checkin:openCheckin});
 function talk(){
   const {role,scope}=s.session;
-  const current=role==='patient'?s.data.patients[0]?.id:s.page==='Patient record'?s.patientId:null;
-  return openTalk({role,scope,roleIntent,voiceHosted:s.session.voiceHosted,patients:s.data.patients,patientId:current,language:dashboardLanguage(),onIntent:async ({type,patientId,text,language})=>{
+  const current=role==='patient'?s.data.patients[0]?.id:s.page==='Patient record'?s.patientId:conversationPatientId;
+  return openTalk({role,scope,roleIntent,voiceHosted:s.session.voiceHosted,patients:s.data.patients,patientId:current,language:dashboardLanguage(),onNext:()=>{if(s.session.scope===scope && s.session.role===role && !document.hidden)talk();},onIntent:async ({type,patientId,text,language})=>{
     if(s.session.scope!==scope || s.session.role!==role)return;
+    if(patientId)conversationPatientId=patientId;
+    if(role==='patient')chooseLanguage(language);
+    render();
     if(await care.dispatch({type,patientId,text,language}))return;
     const navigate=async()=>{
     const patient=s.data.patients.find(p=>p.id===patientId);

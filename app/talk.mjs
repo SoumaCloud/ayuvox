@@ -1,6 +1,6 @@
 import {listen, speak, stopVoice, finishListening, voiceCapabilities} from '../voice/browser.mjs';
 import {icon} from './icons.mjs';
-import {preferredTalkLanguage, setTalkLanguage, spokenFeedbackEnabled, setSpokenFeedback, talkExamples, talkHelp} from './spoken-replies.mjs';
+import {continuousTalkEnabled,setContinuousTalk,preferredTalkLanguage, setTalkLanguage, spokenFeedbackEnabled, setSpokenFeedback, talkExamples, talkHelp} from './spoken-replies.mjs';
 
 const language = tag => ['en','hi','bn'].includes(tag?.split('-')[0]) ? tag.split('-')[0] : 'en';
 const normalize = text => text.normalize('NFKC').toLowerCase().replace(/['’]s\b/g, '').replace(/\b(?:mr|mrs|miss|ms)\.?\s+(?=\p{L})/gu,'').replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
@@ -61,7 +61,7 @@ const patterns = {
   account:/\b(account|switch roles?|switch workspace|sign in settings|log ?out|sign ?out)\b|खाता|অ্যাকাউন্ট/,
   help:/\b(help|demo guide|walkthrough|walk through|how do i)\b|मदद|सहायता गाइड|সাহায্য/,
   portfolio:/\b(portfolio|overall|consolidated|all (?:my |the )?patients|practice wide|team briefing|programme|program)\b|सभी मरीज|সব রোগী/,
-  patientRef:/\b(this patient|current patient|selected patient|their report|their care)\b|इस मरीज|এই রোগী/
+  patientRef:/\b(this patient|current patient|selected patient|their report|their care)\b|इस मरीज़|उसकी रिपोर्ट|उनकी रिपोर्ट|এই রোগী|তার রিপোর্ট/
 };
 
 function unknownTarget(text, patient) {
@@ -177,7 +177,7 @@ export function openTalk(context) {
       <button type="button" class="talk-submit" data-talk="continue">Continue ${icon('arrow',16)}</button>
     </section>
     <div id="talk-provider" hidden><label class="checklabel"><input id="talk-hosted-consent" type="checkbox"> Allow voice recording</label><p class="talk-note">Recordings are sent to OpenAI to turn your speech into text.</p></div>
-    <div class="talk-audio-tools"><label><input id="talk-feedback" type="checkbox"><span id="talk-feedback-label"></span></label><button type="button" class="talk-text-link" data-talk="help-audio"></button></div>
+    <div class="talk-audio-tools"><label><input id="talk-continuous" type="checkbox"><span id="talk-continuous-label"></span></label><label><input id="talk-feedback" type="checkbox"><span id="talk-feedback-label"></span></label><button type="button" class="talk-text-link" data-talk="help-audio"></button></div>
     <p id="talk-method" class="talk-note">Your browser may send audio to its speech service.</p>
   </div>`;
   document.body.append(sheet);
@@ -191,10 +191,42 @@ export function openTalk(context) {
   let nativeFailed=!voiceCapabilities(lang).recognition;
   try{hostedConsent.checked=canHost()&&sessionStorage.getItem(providerKey)==='on';}catch{}
   let provider=hostedConsent.checked?'hosted':'browser';
+  const continuous=el('#talk-continuous');continuous.checked=continuousTalkEnabled(scope);
+  continuous.addEventListener('change',()=>setContinuousTalk(continuous.checked,scope));
   const feedback = el('#talk-feedback');
   feedback.checked = spokenFeedbackEnabled(scope);
   const say = (en,hi,bn) => ({en,hi,bn})[lang];
-  const setStatus = message => {status.textContent = message;};
+  const statusHindi={
+'Command ready. Review it or continue.':'आपकी बात लिख ली है। जाँचकर आगे बढ़ें।',
+'Listening stopped. Tap to try again.':'बातचीत रुक गई है। फिर बोलने के लिए माइक्रोफ़ोन दबाएँ।',
+'Listening stopped when you left this tab.':'इस पन्ने से बाहर जाने पर माइक्रोफ़ोन बंद हो गया।',
+'Finishing transcript…':'आपकी बात लिखी जा रही है…',
+'Microphone cancelled.':'माइक्रोफ़ोन बंद है।',
+'The browser speech service disconnected. Allow voice recording below, then speak again.':'आवाज़ लिखने वाली सेवा से संपर्क टूट गया। नीचे रिकॉर्डिंग की अनुमति देकर फिर बोलें।',
+'Listening will start now. Tap the microphone to finish.':'अब बोलिए। बात पूरी होने पर माइक्रोफ़ोन दबाएँ।',
+'Ready to listen.':'बोलने के लिए तैयार है।',
+'Ready to type or dictate.':'अपनी बात यहाँ लिख सकते हैं।',
+'Use Continue when your command is ready.':'अपनी बात जाँचकर आगे बढ़ें।',
+'The browser speech service could not connect. Try again or type your command.':'आवाज़ लिखने वाली सेवा से संपर्क नहीं हो पाया। फिर कोशिश करें या अपनी बात लिखें।',
+'No speech was heard. Try again or type your command.':'आपकी आवाज़ सुनाई नहीं दी। फिर बोलें या यहाँ लिखें।',
+'Voice transcription needs OpenAI API credits. Your recording was released. Add credits, then try again.':'आवाज़ को लिखने के लिए OpenAI खाते में क्रेडिट चाहिए। क्रेडिट जोड़ने के बाद फिर कोशिश करें।'
+};
+  const statusBengali={
+'Command ready. Review it or continue.':'আপনার কথা লেখা হয়েছে। দেখে এগিয়ে যান।',
+'Listening stopped. Tap to try again.':'কথা থেমেছে। আবার বলতে মাইক্রোফোন চাপুন।',
+'Listening stopped when you left this tab.':'এই পাতা ছেড়ে যাওয়ায় মাইক্রোফোন বন্ধ হয়েছে।',
+'Finishing transcript…':'আপনার কথা লেখা হচ্ছে…',
+'Microphone cancelled.':'মাইক্রোফোন বন্ধ।',
+'The browser speech service disconnected. Allow voice recording below, then speak again.':'কথা লেখার পরিষেবার সঙ্গে যোগাযোগ বিচ্ছিন্ন হয়েছে। নীচে রেকর্ডিংয়ের অনুমতি দিয়ে আবার বলুন।',
+'Listening will start now. Tap the microphone to finish.':'এখন বলুন। শেষ হলে মাইক্রোফোন চাপুন।',
+'Ready to listen.':'শোনার জন্য প্রস্তুত।',
+'Ready to type or dictate.':'এখানে আপনার কথা লিখতে পারেন।',
+'Use Continue when your command is ready.':'লেখাটি দেখে এগিয়ে যান।',
+'The browser speech service could not connect. Try again or type your command.':'কথা লেখার পরিষেবায় যোগাযোগ করা যায়নি। আবার বলুন অথবা লিখুন।',
+'No speech was heard. Try again or type your command.':'আপনার কথা শোনা যায়নি। আবার বলুন অথবা লিখুন।',
+'Voice transcription needs OpenAI API credits. Your recording was released. Add credits, then try again.':'কথা লেখার জন্য OpenAI অ্যাকাউন্টে ক্রেডিট দরকার। ক্রেডিট যোগ করে আবার চেষ্টা করুন।'
+};
+  const setStatus = message => {const wording=lang==='hi'?statusHindi:lang==='bn'?statusBengali:null;status.textContent=wording?.[message]||message;};
   select.value = lang;
   function updateControls() {
     const supported = provider==='hosted'?canHost() && hostedConsent.checked:voiceCapabilities(lang).recognition;
@@ -203,18 +235,29 @@ export function openTalk(context) {
     const busy = phase==='starting'||phase==='listening'||phase==='finishing';
     mic.disabled = closed || (!supported && !canHost());
     mic.setAttribute('aria-label',phase==='starting'?'Cancel microphone':phase==='listening'?'Finish listening':phase==='finishing'?'Cancel transcription':'Start listening');
+    if(lang==='hi')mic.setAttribute('aria-label',phase==='listening'?'बात पूरी करें':busy?'रोकें':'बात शुरू करें');
+    if(lang==='bn')mic.setAttribute('aria-label',phase==='listening'?'কথা শেষ করুন':busy?'থামান':'কথা শুরু করুন');
     mic.innerHTML = icon(busy?'stop':'mic',30);
     proceed.disabled = !input.value.trim() || closed;
     sheet.dataset.phase = phase;
     manual.hidden = !typing;
     const keyboardButton = el('[data-talk=wispr]'), voiceButton = el('[data-talk=browser]');
     keyboardButton.hidden = typing && supported;
-    keyboardButton.textContent = typing ? 'Focus text field' : 'Type instead';
+    keyboardButton.textContent = lang==='hi'?(typing?'यहाँ लिखें':'लिखकर बताइए'):lang==='bn'?(typing?'এখানে লিখুন':'লিখে জানান'):(typing?'Focus text field':'Type instead');
+    voiceButton.textContent=lang==='hi'?'बोलकर बताइए':lang==='bn'?'বলে জানান':'Use microphone';
     keyboardButton.setAttribute('aria-expanded',String(typing));
     voiceButton.hidden = !typing || !supported;
     voiceButton.setAttribute('aria-pressed',String(!typing));
   }
   function updateExamples() {
+    el('#talk-title').textContent=say('Talk to Ayuvox','आयुवॉक्स से बात करें','আয়ুভক্সের সঙ্গে কথা বলুন');
+    el('#talk-continuous-label').textContent=say('Keep talking','बातचीत जारी रखें','কথা চালিয়ে যান');
+    el('[data-talk=continue]').textContent=say('Continue','आगे बढ़ें','এগিয়ে যান');
+    el('[for="talk-input"]').textContent=say('Your command','आपकी बात','আপনার কথা');
+    el('[data-talk=cancel]').setAttribute('aria-label',say('Close voice controls','बातचीत बंद करें','কথা বন্ধ করুন'));
+    el('#talk-provider label').lastChild.textContent=say(' Allow voice recording',' आवाज़ रिकॉर्ड करने की अनुमति है',' কথা রেকর্ড করার অনুমতি দিন');
+    el('#talk-provider p').textContent=say('Audio is sent to OpenAI to turn your speech into text.','आपकी आवाज़ को लिखने के लिए रिकॉर्डिंग OpenAI को भेजी जाएगी।','কথা লেখার জন্য রেকর্ডিং OpenAI-তে পাঠানো হবে।');
+    el('#talk-method').textContent=say('Your browser may send audio to its speech service.','आपका ब्राउज़र आवाज़ लिखने के लिए अपनी सेवा का इस्तेमाल कर सकता है।','কথা লেখার জন্য আপনার ব্রাউজার তার স্পিচ পরিষেবা ব্যবহার করতে পারে।');
     const example = talkExamples[context.role]?.[lang]?.[0];
     el('[data-talk=help-audio]').textContent = say('Hear examples','उदाहरण सुनें','উদাহরণ শুনুন');
     el('#talk-feedback-label').textContent = say('Spoken replies','बोले गए जवाब','কথায় উত্তর');
@@ -251,11 +294,16 @@ export function openTalk(context) {
   }
   async function submit() {
     if (closed || !input.value.trim()) return;
+    if(/^(?:stop|stop listening|end conversation|pause|बस|बंद करो|बातचीत बंद करो|रुक जाओ|থামো|বন্ধ করো)[.!। ]*$/i.test(input.value.trim())){close();return;}
     let intent;
     try { const current={...context,language:lang};intent=context.roleIntent?.(input.value,current) || resolveTalk(input.value,current); }
     catch (error) { setStatus(error.message); if (mode==='wispr') input.focus(); else mic.focus(); return; }
     close();
-    try { await context.onIntent(intent); }
+    try {
+      await context.onIntent(intent);
+      const reviewActions=['enroll','command','plan','checkin','stockInquiry','askDoctor','patientUpdate','account','help'];
+      if(continuous.checked && !reviewActions.includes(intent.type) && !document.hidden)context.onNext?.();
+    }
     catch (error) {
       const notice = document.querySelector('#notice');
       if (notice) {notice.textContent=error.message;notice.classList.add('on');}

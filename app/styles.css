@@ -240,3 +240,14 @@ body:has(dialog[open]) .talk-dock{visibility:hidden}
 .patient-roster .panelhead{padding:21px 22px 17px}
 .patient-roster .tablewrap{border-top:1px solid var(--line);border-bottom:0}
 @media(max-width:615px){.welcome h1{font-size:44px;letter-spacing:-1.8px}.brief-card{padding:23px;min-height:195px}.brief-card h2{font-size:32px}.patient-roster .panelhead{padding:17px}.wave-art{width:55%}}
+/* Three text roles, with green reserved for headings and actions. */
+:root{--ink:#203d30;--muted:#52685d;--line:#dce5df}
+.welcome h1,.page-heading h1,.namecell strong{color:#174b36}
+.context,.empty,.entry p,.welcome p{color:#52685d}
+.quiet-link,.textbtn,.rightlink{color:#216547}
+.kicker,.tiny,.footnote{color:#5d7065;letter-spacing:0}
+.tag,.reading{font-variant-numeric:tabular-nums}
+#roleGreeting{color:#435e4e;line-height:1.65}
+.talk-dock:hover{transform:translateX(-50%)}
+:lang(hi) :is(h1,h2,h3),:lang(bn) :is(h1,h2,h3){font-family:var(--sans);letter-spacing:0;line-height:1.4}
+:lang(hi) .field,:lang(bn) .field{line-height:1.8}

@@ -7,22 +7,22 @@ const names={hi:{Sunita:'सुनीता',Ananya:'अनन्या',Ravi:'�
 export function roleGreeting(view,session,lang){
   const role=session.role, person=view.patients?.[0], intro=role==='doctor'&&session.mode==='demo'?' Sanmay':'';
   if(role==='doctor')return copy(lang,
-    'Hello, Doctor'+intro+'! How’s your day? Can I help with a new patient, a report, a medicine check, or today’s check-ins?',
-    'नमस्ते डॉक्टर'+(intro?' सन्मय':'')+'! आपका दिन कैसा चल रहा है? नए मरीज़, रिपोर्ट, दवा की उपलब्धता या आज के चेक-इन में मदद चाहिए?',
+    'Hello, Doctor'+intro+'. Would you like to add a patient, hear a report, check a medicine or review today’s check-ins?',
+    'नमस्ते डॉक्टर'+(intro?' सन्मय':'')+'। आज किस काम से शुरू करें? मरीज़ की जानकारी, रिपोर्ट या दवा की उपलब्धता?',
     'নমস্কার ডাক্তার'+(intro?' সন্ময়':'')+'! আপনার দিন কেমন যাচ্ছে? নতুন রোগী, রিপোর্ট, ওষুধের খোঁজ বা আজকের চেক-ইন নিয়ে সাহায্য করব?');
   if(role==='patient'){
     const first=String(person?.name||'').split(' ')[0],local=names[lang]?.[first]||first;
     const sunita=first==='Sunita';
-    return copy(lang,'Hello'+(local?', '+local:'')+'! How are you? Did you take your medicine today? You can request an appointment, hear your report or share an update.',
-      'नमस्ते '+(local?local+' जी, ':'')+(sunita?'कैसी हैं आप?':'आप कैसे हैं?')+' क्या आपने आज अपनी दवा ली? आप अपॉइंटमेंट माँग सकते हैं, रिपोर्ट सुन सकते हैं या अपनी तबीयत का हाल बता सकते हैं।',
-      'নমস্কার '+local+'। কেমন আছেন? আজ আপনার ওষুধ খেয়েছেন? সাক্ষাতের অনুরোধ করতে, রিপোর্ট শুনতে বা শরীরের খবর জানাতে পারেন।');
+    return copy(lang,'Hello'+(local?', '+local:'')+'. How are you feeling? Did you take your medicine today? You can request an appointment, hear your report or share an update.',
+      'नमस्ते '+(local?local+' जी, ':'')+(sunita?'कैसी हैं आप?':'आप कैसे हैं?')+' आज आपने अपनी दवा ली? अपनी तबीयत बताइए। चाहें तो रिपोर्ट सुन सकते हैं या डॉक्टर से मिलने का समय माँग सकते हैं।',
+      'নমস্কার '+local+'। আজ কেমন আছেন? ওষুধ খেয়েছেন? শরীরের খবর বলুন। চাইলে রিপোর্ট শুনতে পারেন বা ডাক্তারের সঙ্গে দেখা করার সময় চাইতে পারেন।');
   }
   const invitation=view.supportRequests?.find(r=>r.direction==='doctor_to_pharma'&&unresolved(r));
   if(invitation) {
     const who=invitation.requestedByName||'The referring doctor',topic=invitation.topic;
     return copy(lang,'Hello! '+who+' has a question about your authorized case'+(topic?' — '+topic:'')+'. Would you like to open the discussion?',
-      'नमस्ते! '+who+' ने आपको सौंपे गए मामले पर चर्चा का अनुरोध किया है। क्या आप चर्चा खोलना चाहेंगे?',
-      'নমস্কার! '+who+' আপনাকে দেওয়া কেসটি নিয়ে আলোচনা করতে চান। আলোচনা খুলব?');
+      'नमस्ते! '+who.replace('Dr Ramesh','डॉक्टर रमेश')+' दवा के बारे में बात करना चाहते हैं। उनका संदेश खोलें?',
+      'নমস্কার। '+who.replace('Dr Ramesh','ডাক্তার রমেশ')+' ওষুধের বিষয়ে কথা বলতে চান। বার্তাটি খুলব?');
   }
   return copy(lang,'Hello! Would you like to review a support request, discuss a medicine with the care team, or check inventory?',
     'नमस्ते! क्या आप सहायता का अनुरोध देखना, देखभाल टीम से दवा पर चर्चा करना या स्टॉक जाँचना चाहेंगे?',
@@ -48,17 +48,17 @@ const pendingAction=(request,role)=>unresolved(request) && (
 
 export function conversationPanel(view,session,lang){
   const speech=roleGreeting(view,session,lang),requests=view.supportRequests||[];
-  const label=copy(lang,'Care conversation','देखभाल पर बातचीत','যত্ন নিয়ে কথা');
+  const label=copy(lang,'Care conversation','बातचीत','যত্ন নিয়ে কথা');
   return '<section class="panel" id="care-conversation" aria-label="'+h(label)+'"><div class="panelbody"><h2>'+h(label)+'</h2><p id="roleGreeting" lang="'+h(lang)+'">'+h(speech)+'</p><div class="row">'+
 
-    btn(copy(lang,'Hear greeting','अभिवादन सुनें','অভিবাদন শুনুন'),'hearGreeting','','linebtn','play')+
-    (requests.length?btn(copy(lang,'Requests and replies','अनुरोध और जवाब','অনুরোধ ও উত্তর')+' ('+requests.length+')','supportInbox','','textbtn','inbox'):'')+
+    btn(copy(lang,'Hear greeting','सुनें','শুনুন'),'hearGreeting','','linebtn','play')+
+    (requests.length?btn(copy(lang,'Requests and replies','संदेश और जवाब','বার্তা ও উত্তর')+' ('+requests.length+')','supportInbox','','textbtn','inbox'):'')+
     '</div><p id="greetingStatus" role="status" class="tiny"></p></div></section>';
 }
 
 function showScopedRequests(view,role,lang,discussionOnly=false){
   const rows=(view.supportRequests||[]).filter(r=>!discussionOnly || r.kind==='discussion');
-  const title=copy(lang,'Requests and replies','अनुरोध और जवाब','অনুরোধ ও উত্তর');
+  const title=copy(lang,'Requests and replies','संदेश और जवाब','বার্তা ও উত্তর');
   modal(title,list(rows,r=>'<div class="entry"><strong>'+h(r.topic||r.medication||r.kind)+'</strong><p>'+h(r.requestedByName||'')+' · '+h(r.status)+' · '+h(date(r.at))+'</p>'+
     (r.answer?'<p>'+h(r.answer)+'</p>':'')+(pendingAction(r,role)?btn(copy(lang,'Review and reply','देखें और जवाब दें','দেখুন ও উত্তর দিন'),'reviewSupport',r.id,'linebtn','msg'):'')+'</div>',
     copy(lang,'No matching requests.','कोई अनुरोध नहीं है।','কোনো অনুরোধ নেই।'))+

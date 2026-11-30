@@ -106,3 +106,6 @@ export function reportSpeech(view, report, language = 'en', patientId) {
     ? 'आपके '+view.patients.length+' मरीज़ों के लिए पिछले सात दिनों में '+visits+' चेक-इन दर्ज हुए। '+open.length+' चिंताओं पर फ़ॉलो-अप बाकी है। इनमें से '+access+' दवा मिलने या उसकी कीमत से जुड़ी हैं।'
     : 'আপনার '+view.patients.length+' জন রোগীর জন্য গত সাত দিনে '+visits+'টি চেক-ইন নথিভুক্ত হয়েছে। '+open.length+'টি উদ্বেগের বিষয়ে ফলো-আপ বাকি আছে। এর মধ্যে '+access+'টি ওষুধ পাওয়া বা তার খরচ নিয়ে।';
 }
+
+export const continuousTalkEnabled=(scope='default')=>read(scope,'continuous')!=='off';
+export const setContinuousTalk=(enabled,scope='default')=>save(scope,'continuous',enabled?'on':'off');

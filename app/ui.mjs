@@ -1,8 +1,9 @@
+import {localizeView} from './locale.mjs';
 import {icon} from './icons.mjs';
 export {icon};
 export const appState={session:null,data:null,page:'Overview',patientId:null,filter:'all',mobile:false,checkin:null,speaking:false};
 export const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export const date=(value,full=false)=>{const d=new Date(value);return Number.isFinite(+d)?d.toLocaleDateString('en-IN',{day:'numeric',month:full?'long':'short',...(full?{year:'numeric'}:{})}):'—'};
+export const date=(value,full=false)=>{const d=new Date(value);return Number.isFinite(+d)?d.toLocaleDateString((document.documentElement.lang||'en')+'-IN',{day:'numeric',month:full?'long':'short',...(full?{year:'numeric'}:{})}):'—'};
 export const lang=value=>({en:'English',hi:'हिन्दी',bn:'বাংলা'}[value]||value||'English');
 export const tag=(text,tone='')=>`<span class="tag ${tone}">${h(text)}</span>`;
 export const btn=(text,act,ref='',kind='button',sym='')=>`<button type="button" class="${kind}" data-act="${h(act)}" data-ref="${h(ref)}">${sym?icon(sym,16):''}${h(text)}</button>`;
@@ -21,7 +22,7 @@ export const patientOptions=selected=>appState.data.patients.map(p=>`<option val
 export const sorted=items=>[...items].sort((a,b)=>String(b.at).localeCompare(String(a.at)));
 export function toast(message){const el=document.querySelector('#notice');el.textContent=message;clearTimeout(toast.timer);toast.timer=setTimeout(()=>{el.textContent=''},4500)}
 export const dialog=document.querySelector('#dialog');
-export function modal(title,content){dialog.innerHTML=`<div class="dialog-inner"><header class="dialogtop"><h2>${h(title)}</h2>${btn('','close','','closebtn','close').replace('type="button"','type="button" aria-label="Close dialog"')}</header><div id="dialogcontent">${content}</div></div>`;dialog.setAttribute('aria-label',title);if(!dialog.open)dialog.showModal()}
+export function modal(title,content){dialog.innerHTML=`<div class="dialog-inner"><header class="dialogtop"><h2>${h(title)}</h2>${btn('','close','','closebtn','close').replace('type="button"','type="button" aria-label="Close dialog"')}</header><div id="dialogcontent">${content}</div></div>`;dialog.setAttribute('aria-label',title);localizeView(dialog,document.documentElement.lang||'en');if(!dialog.open)dialog.showModal()}
 export function fail(msg){const el=document.createElement('p');el.className='error';el.setAttribute('role','alert');el.textContent=msg;if(dialog.open){dialog.querySelector('.error')?.remove();dialog.querySelector('#dialogcontent').prepend(el)}else{document.querySelector('.content .error')?.remove();document.querySelector('.content,.login,#app').prepend(el)}}
 export function tone(status){return status==='resolved'||status==='active'?'dot':status==='reported'||status==='verification_pending'?'warn':'neutral'}
 // Fine contours describe a folded ribbon of sound on the briefing cover.
