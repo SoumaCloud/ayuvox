@@ -1,6 +1,6 @@
-// Uses real UI/state/API, with simulated recognition and speech playback.
+// Uses real UI/state/API, with simulated Flow insertion and speech playback.
 import assert from 'node:assert/strict';
-import {launch,teardown,recognition,select,text,until,click,role,win,requests} from './dom-harness.mjs';
+import {launch,teardown,flowInsert,select,text,until,click,role,win,requests} from './dom-harness.mjs';
 const voices=['en-IN','hi-IN','bn-IN'].map(lang=>({lang,localService:true}));
 for(const scope of [globalThis,win]){
  scope.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
@@ -11,15 +11,15 @@ try{
  await click('[data-act=talk]');
  select('#talk-continuous').checked=true;
  select('#talk-continuous').dispatchEvent(new win.Event('change',{bubbles:true}));
- const first=recognition;
- first.say('Show patients',true);
- await until('second listening turn',()=>recognition!==first&&recognition?.onresult&&!recognition.stopped);
- assert.match(text('h1'),/Patients/);
- const second=recognition;
- second.say('Open Ananya Sen',true);
- await until('third listening turn',()=>recognition!==second&&recognition?.onresult&&!recognition.stopped);
- assert.equal(text('h1'),'Ananya Sen');
- recognition.say('Stop listening',true);
+ for(const [words,heading] of [['Show patients','Patients'],['Open Ananya Sen','Ananya Sen']]){
+   const prior=select('#talk-input');
+   flowInsert(prior,words);
+   await click('[data-talk=continue]');
+   await until('next focused turn',()=>select('#talk-input')!==prior&&select('#talk-input')===document.activeElement);
+   assert.equal(text('h1'),heading);
+ }
+ flowInsert(select('#talk-input'),'Stop listening');
+ await click('[data-talk=continue]');
  await until('conversation stopped',()=>!select('#ayuvox-talk[open]'));
  assert.equal(requests.filter(r=>r.path==='/api/action').length,0);
  await role('patient');
@@ -30,12 +30,10 @@ try{
   select('[data-act=startsession]').click();
   const before=requests.filter(r=>r.path==='/api/action').length;
   const plan=(await (await fetch('/api/workspace')).json()).protocols.find(p=>p.status==='active');
-  let prior;
   for(let i=0;i<plan.questions.length;i++){
-   await until('question '+i+' in '+language,()=>recognition!==prior&&recognition?.onresult&&!recognition.stopped&&select('#answer'));
-   assert.equal(recognition.lang,language+'-IN');
-   prior=recognition;
-   recognition.say({en:'No concern today',hi:'आज कोई परेशानी नहीं है',bn:'আজ কোনো অসুবিধা নেই'}[language],true);
+   await until('question '+i+' in '+language,()=>select('#answer')&&document.activeElement===select('#answer'));
+   flowInsert(select('#answer'),{en:'No concern today',hi:'आज कोई परेशानी नहीं है',bn:'আজ কোনো অসুবিধা নেই'}[language]);
+   await click('[data-act=nextQuestion]');
   }
   await until('review before saving',()=>select('[data-act=submitVisit]'));
   assert.equal(requests.filter(r=>r.path==='/api/action').length,before);
@@ -43,5 +41,5 @@ try{
   await until('explicit save',()=>!select('dialog[open]'));
   assert.equal(requests.filter(r=>r.path==='/api/action').length,before+1);
  }
- console.log('PASS: consecutive voice navigation and spoken stop; English, Hindi and Bengali check-ins ask and listen through every question, then require an explicit reviewed save.');
+ console.log('PASS: consecutive voice navigation and stop; English, Hindi and Bengali check-ins focus each reviewed Flow answer, then require an explicit reviewed save.');
 }finally{teardown()}

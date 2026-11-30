@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {launch,teardown,win,recognition,select,text,until,click,role,spoken,talk,requests,cancelPartialCommand} from './dom-harness.mjs';
+import {launch,teardown,win,flowInsert,select,text,until,click,role,spoken,talk,requests,cancelPartialCommand} from './dom-harness.mjs';
 
 try{
   await launch();
@@ -31,18 +31,12 @@ try{
   await talk('আমার সম্মতি দেখান');
   await until('patient consent settings',()=>select('#consentform'));
   await talk('আমার চেক ইন শুরু করুন');
-  const consent=await until('consent gate before microphone check-in',()=>select('#voiceConsent'));
+  const consent=await until('consent gate before Flow check-in',()=>select('#voiceConsent'));
   assert.equal(consent.checked,false);
   consent.checked=true;
   await click('[data-act="startsession"]');
-  const before=recognition;
-  await click('[data-act="listen"]');
-  await until('recognition for Bengali clinical response',()=>recognition!==before&&recognition?.lang==='bn-IN');
-  recognition.say('ওষুধ',false);
-  await until('interim patient answer',()=>text('#voiceStatus').includes('ওষুধ'));
-  assert.equal(select('#answer').value,'');
   const answer='ওষুধ কিনতে পারছি না।';
-  recognition.say(answer,true);
+  flowInsert(select('#answer'),answer);
   await until('reviewable final answer',()=>select('#answer').value===answer);
   assert.equal(requests.filter(r=>r.payload?.type==='conversation').length,0);
   await click('[data-act="nextQuestion"]');
@@ -64,7 +58,7 @@ try{
   assert.ok(!document.body.textContent.includes(answer),'unassigned clinical evidence leaked into programme UI');
   assert.deepEqual(requests.filter(r=>r.path==='/api/action').map(r=>r.payload.type),['compile','approve','conversation']);
   assert.ok(requests.every(r=>r.status===200));
-  console.log('PASS: all three central Talk controls navigate from final speech events, the unsupported-recognition fallback accepts focused text insertion, clinician approval gates changes, and a Bengali partial/final answer becomes a stored clinical observation after confirmation. '+spoken+' navigation commands used simulated browser speech events.');
+  console.log('PASS: reviewed Flow text navigates three roles and saves a Bengali patient statement with evidence after explicit submission.');
 }finally{
   teardown();
 }

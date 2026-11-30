@@ -1,6 +1,6 @@
 // The browser and voice events are simulated. The compiler and HTTP service are real.
 import assert from 'node:assert/strict';
-import {win,launch,teardown,recognition,select,until,requests} from './dom-harness.mjs';
+import {win,launch,teardown,flowInsert,click,select,until,requests} from './dom-harness.mjs';
 import {localAnswer,spokenSkip} from '../app/guided-language.mjs';
 const scenarios={
  en:['Synthetic Sam','forty two years old','follow-up for sleep','English','blood sugar and sleep','six PM','thirty days','Follow the clinic policy'],
@@ -16,9 +16,9 @@ try{
   const before=messages.length;
   startGuidedIntake('',lang);
   for(const [i,field] of ['name','age','condition','language','questions','time','duration','escalation'].entries()){
-   await until(lang+' input '+field,()=>select('#guidedQuestion')?.dataset.field===field && recognition?.onresult&&!recognition.stopped);
-   assert.equal(recognition.lang,lang+'-IN');
-   recognition.say(answers[i],true);
+   await until(lang+' input '+field,()=>select('#guidedQuestion')?.dataset.field===field && document.activeElement===select('#guidedAnswer'));
+   flowInsert(select('#guidedAnswer'),answers[i]);
+   await click('[data-guided=next]');
    await until('next field',()=>select('#guidedQuestion')?.dataset.field!==field);
   }
   await until('parsed daily plan',()=>select('#intakePreview')?.textContent.includes('18:00'));
@@ -37,5 +37,5 @@ try{
  assert.throws(()=>localAnswer('escalation','রক্তে শর্করা ১০০ হলে ওষুধ বদলান','bn'));
  assert.throws(()=>localAnswer('time','छह बजे','hi'));
  assert.equal(spokenSkip('বাদ দিন'),true);
- console.log('PASS: eight guided prompts and microphone turns in each locale; exact Bengali and Hindi transcript preserved; script digits, oral numbers, AM/PM, scope and unsupported medical rules verified with simulated speech.');
+ console.log('PASS: eight guided prompts and reviewed Flow insertions in each locale; exact Bengali and Hindi transcript preserved; script digits, oral numbers, AM/PM, scope and unsupported medical rules verified with simulated speech.');
 }finally{teardown()}

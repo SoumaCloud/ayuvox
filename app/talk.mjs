@@ -1,4 +1,5 @@
-import {listen, speak, stopVoice, finishListening, voiceCapabilities} from '../voice/browser.mjs';
+import {focusFlow,flowWords,flowGuide} from './input-method.mjs';
+import {speak, stopVoice} from '../voice/browser.mjs';
 import {icon} from './icons.mjs';
 import {continuousTalkEnabled,setContinuousTalk,preferredTalkLanguage, setTalkLanguage, spokenFeedbackEnabled, setSpokenFeedback, talkExamples, talkHelp} from './spoken-replies.mjs';
 
@@ -152,268 +153,133 @@ let closeActive;
 export function openTalk(context) {
   closeActive?.();
   stopVoice();
-  const trigger = document.activeElement;
-  const sheet = document.createElement('dialog');
-  sheet.id = 'ayuvox-talk';
-  sheet.className = 'talk-sheet';
+  const trigger=document.activeElement, scope=context.scope || 'default';
+  let lang=preferredTalkLanguage(context.language,scope), closed=false, pending=null;
+  const history=[];
+  const sheet=document.createElement('dialog');
+  sheet.id='ayuvox-talk';
+  sheet.className='talk-sheet';
   sheet.setAttribute('aria-labelledby','talk-title');
-  sheet.innerHTML = `<div class="talk-body">
-    <header class="talk-heading"><h2 id="talk-title">Talk to Ayuvox</h2><button type="button" data-talk="cancel" class="talk-close" aria-label="Close voice controls">${icon('close',20)}</button></header>
-    <section class="talk-stage" aria-label="Voice command">
-      <button type="button" class="talk-record" data-talk="mic" aria-describedby="talk-status">${icon('mic',30)}</button>
-      <p id="talk-status" role="status" aria-live="polite"></p>
-      <output id="talk-interim" aria-label="Heard so far" aria-live="off"></output>
-      <p class="talk-examples"></p>
-    </section>
-    <div class="talk-tools">
-      <label class="talk-lang"><span class="talk-visually-hidden">Command language</span>${icon('globe',16)}<select id="talk-language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option></select></label>
-      <button type="button" data-talk="wispr" class="talk-text-link" aria-controls="talk-manual" aria-expanded="false">Type instead</button>
-      <button type="button" data-talk="browser" class="talk-text-link" hidden aria-pressed="true">Use microphone</button>
-    </div>
-    <section id="talk-manual" hidden>
-      <label for="talk-input" class="talk-label">Your command</label>
-      <textarea id="talk-input" maxlength="4000" rows="2" placeholder="What would you like to do?"></textarea>
-      <p class="talk-note">You can edit your words before continuing.</p>
-      <button type="button" class="talk-submit" data-talk="continue">Continue ${icon('arrow',16)}</button>
-    </section>
-    <div id="talk-provider" hidden><label class="checklabel"><input id="talk-hosted-consent" type="checkbox"> Allow voice recording</label><p class="talk-note">Recordings are sent to OpenAI to turn your speech into text.</p></div>
-    <div class="talk-audio-tools"><label><input id="talk-continuous" type="checkbox"><span id="talk-continuous-label"></span></label><label><input id="talk-feedback" type="checkbox"><span id="talk-feedback-label"></span></label><button type="button" class="talk-text-link" data-talk="help-audio"></button></div>
-    <p id="talk-method" class="talk-note">Your browser may send audio to its speech service.</p>
-  </div>`;
+  sheet.innerHTML=`<div class="talk-body">
+    <header class="talk-heading"><h2 id="talk-title">Talk to Ayuvox</h2><button type="button" class="talk-close" data-talk="cancel" aria-label="Close">${icon('close',20)}</button></header>
+    <div class="talk-tools"><strong>Wispr Flow</strong><label class="talk-lang"><span id="talk-language-label"></span><select id="talk-language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option></select></label></div>
+    <p id="talk-question" class="aside-note" role="status" hidden></p>
+    <label class="talk-label" for="talk-input"></label><textarea id="talk-input" rows="3" maxlength="4000" aria-describedby="talk-method"></textarea>
+    <p class="talk-note" id="talk-method"></p><p class="talk-examples"></p>
+    <div class="talk-audio-tools"><label><input id="talk-feedback" type="checkbox"> <span id="talk-feedback-label"></span></label><label><input id="talk-continuous" type="checkbox"> <span id="talk-continuous-label"></span></label><button type="button" data-talk="help-audio" class="talk-text-link"></button></div>
+    <p id="talk-status" role="status" aria-live="polite"></p>
+    <div class="talk-tools"><a href="${flowGuide}" target="_blank" rel="noopener noreferrer" id="talk-setup"></a><button class="talk-submit" type="button" data-talk="continue"></button></div></div>`;
   document.body.append(sheet);
-  const el = selector => sheet.querySelector(selector);
-  const input = el('#talk-input'), select = el('#talk-language'), status = el('#talk-status'), interim = el('#talk-interim');
-  const mic = el('[data-talk=mic]'), proceed = el('[data-talk=continue]'), manual = el('#talk-manual');
-  const scope = context.scope || 'default';
-  let lang = preferredTalkLanguage(context.language,scope), mode = 'browser', capture, helpPlayback, phase='idle', closed=false;
-  const hostedConsent=el('#talk-hosted-consent'), providerKey='ayuvox-talk-hosted:'+scope+':'+(context.voiceProvider||'openai');
-  const canHost=()=>Boolean(context.voiceHosted && voiceCapabilities(lang).hosted);
-  let nativeFailed=context.voiceProvider==='gemini'||!voiceCapabilities(lang).recognition;
-  try{hostedConsent.checked=canHost()&&sessionStorage.getItem(providerKey)==='on';}catch{}
-  let provider=hostedConsent.checked?'hosted':'browser';
-  const continuous=el('#talk-continuous');continuous.checked=continuousTalkEnabled(scope);
-  continuous.addEventListener('change',()=>setContinuousTalk(continuous.checked,scope));
-  const feedback = el('#talk-feedback');
-  feedback.checked = spokenFeedbackEnabled(scope);
-  const say = (en,hi,bn) => ({en,hi,bn})[lang];
-  const statusHindi={
-'Command ready. Review it or continue.':'आपकी बात लिख ली है। जाँचकर आगे बढ़ें।',
-'Listening stopped. Tap to try again.':'बातचीत रुक गई है। फिर बोलने के लिए माइक्रोफ़ोन दबाएँ।',
-'Listening stopped when you left this tab.':'इस पन्ने से बाहर जाने पर माइक्रोफ़ोन बंद हो गया।',
-'Finishing transcript…':'आपकी बात लिखी जा रही है…',
-'Microphone cancelled.':'माइक्रोफ़ोन बंद है।',
-'The browser speech service disconnected. Allow voice recording below, then speak again.':'आवाज़ लिखने वाली सेवा से संपर्क टूट गया। नीचे रिकॉर्डिंग की अनुमति देकर फिर बोलें।',
-'Listening will start now. Tap the microphone to finish.':'अब बोलिए। बात पूरी होने पर माइक्रोफ़ोन दबाएँ।',
-'Ready to listen.':'बोलने के लिए तैयार है।',
-'Ready to type or dictate.':'अपनी बात यहाँ लिख सकते हैं।',
-'Use Continue when your command is ready.':'अपनी बात जाँचकर आगे बढ़ें।',
-'The browser speech service could not connect. Try again or type your command.':'आवाज़ लिखने वाली सेवा से संपर्क नहीं हो पाया। फिर कोशिश करें या अपनी बात लिखें।',
-'No speech was heard. Try again or type your command.':'आपकी आवाज़ सुनाई नहीं दी। फिर बोलें या यहाँ लिखें।',
-'Voice transcription needs OpenAI API credits. Your recording was released. Add credits, then try again.':'आवाज़ को लिखने के लिए OpenAI खाते में क्रेडिट चाहिए। क्रेडिट जोड़ने के बाद फिर कोशिश करें।'
-};
-  const statusBengali={
-'Command ready. Review it or continue.':'আপনার কথা লেখা হয়েছে। দেখে এগিয়ে যান।',
-'Listening stopped. Tap to try again.':'কথা থেমেছে। আবার বলতে মাইক্রোফোন চাপুন।',
-'Listening stopped when you left this tab.':'এই পাতা ছেড়ে যাওয়ায় মাইক্রোফোন বন্ধ হয়েছে।',
-'Finishing transcript…':'আপনার কথা লেখা হচ্ছে…',
-'Microphone cancelled.':'মাইক্রোফোন বন্ধ।',
-'The browser speech service disconnected. Allow voice recording below, then speak again.':'কথা লেখার পরিষেবার সঙ্গে যোগাযোগ বিচ্ছিন্ন হয়েছে। নীচে রেকর্ডিংয়ের অনুমতি দিয়ে আবার বলুন।',
-'Listening will start now. Tap the microphone to finish.':'এখন বলুন। শেষ হলে মাইক্রোফোন চাপুন।',
-'Ready to listen.':'শোনার জন্য প্রস্তুত।',
-'Ready to type or dictate.':'এখানে আপনার কথা লিখতে পারেন।',
-'Use Continue when your command is ready.':'লেখাটি দেখে এগিয়ে যান।',
-'The browser speech service could not connect. Try again or type your command.':'কথা লেখার পরিষেবায় যোগাযোগ করা যায়নি। আবার বলুন অথবা লিখুন।',
-'No speech was heard. Try again or type your command.':'আপনার কথা শোনা যায়নি। আবার বলুন অথবা লিখুন।',
-'Voice transcription needs OpenAI API credits. Your recording was released. Add credits, then try again.':'কথা লেখার জন্য OpenAI অ্যাকাউন্টে ক্রেডিট দরকার। ক্রেডিট যোগ করে আবার চেষ্টা করুন।'
-};
-  const setStatus = message => {const wording=lang==='hi'?statusHindi:lang==='bn'?statusBengali:null;status.textContent=wording?.[message]||message;};
-  select.value = lang;
-  function updateControls() {
-    const supported = provider==='hosted'?canHost() && hostedConsent.checked:voiceCapabilities(lang).recognition;
-    el('#talk-provider').hidden=!(canHost() && (nativeFailed||provider==='hosted'));
-    const typing = mode === 'wispr';
-    const busy = phase==='starting'||phase==='listening'||phase==='finishing';
-    mic.disabled = closed || (!supported && !canHost());
-    mic.setAttribute('aria-label',phase==='starting'?'Cancel microphone':phase==='listening'?'Finish listening':phase==='finishing'?'Cancel transcription':'Start listening');
-    if(lang==='hi')mic.setAttribute('aria-label',phase==='listening'?'बात पूरी करें':busy?'रोकें':'बात शुरू करें');
-    if(lang==='bn')mic.setAttribute('aria-label',phase==='listening'?'কথা শেষ করুন':busy?'থামান':'কথা শুরু করুন');
-    mic.innerHTML = icon(busy?'stop':'mic',30);
-    proceed.disabled = !input.value.trim() || closed;
-    sheet.dataset.phase = phase;
-    manual.hidden = !typing;
-    const keyboardButton = el('[data-talk=wispr]'), voiceButton = el('[data-talk=browser]');
-    keyboardButton.hidden = typing && supported;
-    keyboardButton.textContent = lang==='hi'?(typing?'यहाँ लिखें':'लिखकर बताइए'):lang==='bn'?(typing?'এখানে লিখুন':'লিখে জানান'):(typing?'Focus text field':'Type instead');
-    voiceButton.textContent=lang==='hi'?'बोलकर बताइए':lang==='bn'?'বলে জানান':'Use microphone';
-    keyboardButton.setAttribute('aria-expanded',String(typing));
-    voiceButton.hidden = !typing || !supported;
-    voiceButton.setAttribute('aria-pressed',String(!typing));
+  const el=sel=>sheet.querySelector(sel);
+  const input=el('#talk-input'), select=el('#talk-language'), status=el('#talk-status'), question=el('#talk-question');
+  const proceed=el('[data-talk=continue]'), feedback=el('#talk-feedback'), continuous=el('#talk-continuous');
+  const say=(en,hi,bn)=>({en,hi,bn})[lang];
+  const sync=()=>{proceed.disabled=!!pending || !input.value.trim();};
+  function update(){
+    const w=flowWords(lang);
+    sheet.lang=lang;
+    select.value=lang;
+    feedback.checked=spokenFeedbackEnabled(scope);
+    continuous.checked=continuousTalkEnabled(scope);
+    el('[for="talk-input"]').textContent=question.hidden?w.command:w.answer;
+    el('#talk-method').textContent=w.hint;
+    el('#talk-language-label').textContent=w.language;
+    el('#talk-feedback-label').textContent=w.output;
+    el('#talk-continuous-label').textContent=say('Continue the conversation','बातचीत जारी रखें','কথা চালিয়ে যান');
+    el('[data-talk=help-audio]').textContent=w.examples;
+    el('#talk-setup').textContent=w.guide;
+    const example=talkExamples[context.role]?.[lang]?.[0];
+    el('.talk-examples').textContent=example && question.hidden?say('Try','उदाहरण','উদাহরণ')+' “'+example+'”':'';
+    proceed.textContent=w.submit;
+    sync();
   }
-  function updateExamples() {
-    el('#talk-title').textContent=say('Talk to Ayuvox','आयुवॉक्स से बात करें','আয়ুভক্সের সঙ্গে কথা বলুন');
-    el('#talk-continuous-label').textContent=say('Keep talking','बातचीत जारी रखें','কথা চালিয়ে যান');
-    el('[data-talk=continue]').textContent=say('Continue','आगे बढ़ें','এগিয়ে যান');
-    el('[for="talk-input"]').textContent=say('Your command','आपकी बात','আপনার কথা');
-    el('[data-talk=cancel]').setAttribute('aria-label',say('Close voice controls','बातचीत बंद करें','কথা বন্ধ করুন'));
-    el('#talk-provider label').lastChild.textContent=say(' Allow voice recording',' आवाज़ रिकॉर्ड करने की अनुमति है',' কথা রেকর্ড করার অনুমতি দিন');
-    el('#talk-provider p').textContent=say('Audio is sent to OpenAI to turn your speech into text.','आपकी आवाज़ को लिखने के लिए रिकॉर्डिंग OpenAI को भेजी जाएगी।','কথা লেখার জন্য রেকর্ডিং OpenAI-তে পাঠানো হবে।').replaceAll('OpenAI',context.voiceProvider==='gemini'?'Google Gemini':'OpenAI');
-    el('#talk-method').textContent=say('Your browser may send audio to its speech service.','आपका ब्राउज़र आवाज़ लिखने के लिए अपनी सेवा का इस्तेमाल कर सकता है।','কথা লেখার জন্য আপনার ব্রাউজার তার স্পিচ পরিষেবা ব্যবহার করতে পারে।');
-    const example = talkExamples[context.role]?.[lang]?.[0];
-    el('[data-talk=help-audio]').textContent = say('Hear examples','उदाहरण सुनें','উদাহরণ শুনুন');
-    el('#talk-feedback-label').textContent = say('Spoken replies','बोले गए जवाब','কথায় উত্তর');
-    const prefix = {en:'Try saying',hi:'कहकर देखें',bn:'বলে দেখুন'}[lang];
-    el('.talk-examples').textContent = example ? prefix+' “'+example+'”' : '';
+  function interrupt(){
+    pending?.abort();
+    pending=null;
+    stopVoice();
+    sheet.removeAttribute('aria-busy');
+    sync();
   }
-  function showManual() {
-    mode='wispr';updateControls();input.focus({preventScroll:true});
-  }
-  function cancelCapture() {
-    helpPlayback?.abort(); helpPlayback=undefined;
-    const previous = capture;
-    capture = undefined;
-    previous?.abort();
-    phase = 'idle';
-    interim.textContent = '';
-  }
-  function close() {
-    if (closed) return;
-    closed = true;
-    cancelCapture();
-    document.removeEventListener('visibilitychange',onVisibility);
-    window.removeEventListener('pagehide',close);
-    if (sheet.open) sheet.close();
+  function close(){
+    if(closed)return;
+    closed=true;
+    interrupt();
+    if(sheet.open)sheet.close();
     sheet.remove();
-    if (closeActive === close) closeActive = null;
-    if (trigger?.isConnected) trigger.focus({preventScroll:true});
+    window.removeEventListener('pagehide',close);
+    document.removeEventListener('visibilitychange',onVisibility);
+    if(closeActive===close)closeActive=null;
+    if(trigger?.isConnected)trigger.focus({preventScroll:true});
   }
-  function onVisibility() {
-    if (document.hidden) {
-      cancelCapture(); updateControls();
-      setStatus('Listening stopped when you left this tab.');
-    }
+  function onVisibility(){
+    if(document.hidden){interrupt();status.textContent='';}
   }
-  async function submit() {
-    if (closed || !input.value.trim()) return;
-    if(/^(?:stop|stop listening|end conversation|pause|बस|बंद करो|बातचीत बंद करो|रुक जाओ|থামো|বন্ধ করো)[.!। ]*$/i.test(input.value.trim())){close();return;}
-    let intent;
-    try { const current={...context,language:lang};intent=context.roleIntent?.(input.value,current) || resolveTalk(input.value,current); }
-    catch (error) { setStatus(error.message); if (mode==='wispr') input.focus(); else mic.focus(); return; }
-    close();
-    try {
+  async function readReply(text){
+    try{await speak(text,lang);}
+    catch(error){if(!closed && error.name!=='AbortError')status.textContent=error.message;}
+  }
+  async function submit(){
+    const text=input.value.trim();
+    if(closed || pending || !text || document.hidden)return;
+    if(/^(?:stop|stop listening|end conversation|pause|बस|बंद करो|बातचीत बंद करो|रुक जाओ|থামো|বন্ধ করো)[.!। ]*$/i.test(text)){close();return;}
+    stopVoice();
+    const request=new AbortController();
+    pending=request;
+    sheet.setAttribute('aria-busy','true');
+    status.textContent=say('Thinking…','सोच रहा हूँ…','ভাবছি…');
+    sync();
+    try{
+      const current={...context,language:lang,history:history.slice(-8),signal:request.signal};
+      const interpreted=await context.interpret?.(text,current);
+      if(request.signal.aborted || closed)return;
+      const intent=interpreted || context.roleIntent?.(text,current) || resolveTalk(text,current);
+      if(intent.type==='clarify'){
+        const reply=String(intent.reply || intent.question || '').trim();
+        if(!reply)throw new Error(say('Please rephrase your request.','कृपया अपनी बात फिर से कहें।','অনুরোধটি অন্যভাবে বলুন।'));
+        history.push({role:'user',text},{role:'assistant',text:reply});
+        history.splice(0,Math.max(0,history.length-8));
+        pending=null;
+        sheet.removeAttribute('aria-busy');
+        question.textContent=reply;
+        question.hidden=false;
+        input.value='';
+        status.textContent='';
+        update();
+        focusFlow(input);
+        if(feedback.checked)await readReply(reply);
+        return;
+      }
+      const again=continuous.checked;
+      close();
       await context.onIntent(intent);
-      const reviewActions=['enroll','command','plan','checkin','stockInquiry','askDoctor','patientUpdate','account','help'];
-      if(continuous.checked && !reviewActions.includes(intent.type) && !document.hidden)context.onNext?.();
-    }
-    catch (error) {
-      const notice = document.querySelector('#notice');
-      if (notice) {notice.textContent=error.message;notice.classList.add('on');}
-    }
-  }
-  async function record() {
-    if (closed || capture || mode !== 'browser') return;
-    helpPlayback?.abort(); helpPlayback=undefined;
-    if(canHost() && nativeFailed && !hostedConsent.checked){
-      updateControls();setStatus(say('Allow voice recording below to use this microphone.','माइक्रोफ़ोन इस्तेमाल करने के लिए नीचे रिकॉर्डिंग की अनुमति दें।','এই মাইক্রোফোন ব্যবহারের জন্য নীচে রেকর্ডিংয়ের অনুমতি দিন।'));return;
-    }
-    if (provider==='browser' && !voiceCapabilities(lang).recognition) {
-      setStatus(say('Browser dictation is unavailable here. You can type your command or try a microphone-enabled browser.','यहाँ ब्राउज़र आपकी आवाज़ नहीं ले सकता। अपना निर्देश लिखें या किसी दूसरे ब्राउज़र में माइक्रोफ़ोन आज़माएँ।','এখানে ব্রাউজার কথা শুনতে পারছে না। নির্দেশ লিখুন অথবা অন্য ব্রাউজারে মাইক্রোফোন ব্যবহার করুন।'));
-      showManual(); return;
-    }
-    const controller = new AbortController();
-    capture = controller;
-    phase='starting'; setStatus(say('Opening microphone…','माइक्रोफ़ोन खुल रहा है…','মাইক্রোফোন চালু হচ্ছে…')); updateControls();
-    const startingText=input.value.trim();
-    try {
-      const text = await listen(lang,{provider,consent:provider==='hosted' && hostedConsent.checked,signal:controller.signal,
-        onProcessing:()=>{if(capture===controller){phase='finishing';setStatus(say('Transcribing your command…','आपकी बात लिखी जा रही है…','আপনার নির্দেশ লিখিত রূপে নেওয়া হচ্ছে…'));updateControls();}},
-        onReady:()=>{ if (capture===controller) {phase='listening';setStatus(say('Listening… Tap to finish.','सुन रहा हूँ… पूरा होने पर टैप करें।','শুনছি… শেষ হলে ট্যাপ করুন।'));updateControls();} },
-        onInterim:partial=>{if(capture===controller) interim.textContent=partial;}
-      });
-      if (closed || capture!==controller) return;
-      capture = undefined; phase='idle'; interim.textContent=text;
-      input.value = [startingText,text].filter(Boolean).join(' ');
-      updateControls(); setStatus('Command ready. Review it or continue.');
-      // A fresh spoken navigation command may open a view. Changes always pass
-      // through the clinician/case review controls in the destination workspace.
-      if (!startingText) await submit(); else showManual();
-    } catch (error) {
-      if (closed || capture!==controller) return;
-      capture=undefined; phase='idle'; interim.textContent='';updateControls();
-      if(provider==='browser' && ['network','service-not-allowed','language-not-supported'].includes(error.code) && canHost()){
-        nativeFailed=true;updateControls();
-        setStatus('The browser speech service disconnected. Allow voice recording below, then speak again.');
-      }else setStatus(error.name==='AbortError'?'Listening stopped. Tap to try again.':error.message.replace(/your answer/g,'your command'));
-      mic.focus({preventScroll:true});
+      const reviews=['enroll','command','plan','checkin','stockInquiry','askDoctor','patientUpdate','account','help','clinicianNote','note','draftNote'];
+      if(again && !reviews.includes(intent.type) && !document.querySelector('dialog[open]') && !document.hidden)context.onNext?.();
+    }catch(error){
+      if(request.signal.aborted && !closed)return;
+      if(closed){if(error.name!=='AbortError'){const notice=document.querySelector('#notice');if(notice){notice.textContent=error.message;notice.classList.add('on');}}return;}
+      if(error.name!=='AbortError')status.textContent=error.message;
+      focusFlow(input);
+    }finally{
+      if(pending===request){pending=null;sheet.removeAttribute('aria-busy');sync();}
     }
   }
-
-  closeActive = close;
-  sheet.addEventListener('cancel',ev=>{ev.preventDefault();close();});
+  input.addEventListener('input',()=>{interrupt();status.textContent=input.value.trim()?flowWords(lang).entered:'';});
+  input.addEventListener('keydown',event=>{if(event.key==='Enter' && !event.shiftKey && !event.isComposing){event.preventDefault();void submit();}});
+  proceed.addEventListener('click',submit);
+  feedback.addEventListener('change',()=>{setSpokenFeedback(feedback.checked,scope);if(!feedback.checked)stopVoice();focusFlow(input);});
+  continuous.addEventListener('change',()=>{setContinuousTalk(continuous.checked,scope);focusFlow(input);});
+  select.addEventListener('change',()=>{interrupt();lang=language(select.value);setTalkLanguage(lang,scope);status.textContent='';update();focusFlow(input);});
+  el('[data-talk=cancel]').addEventListener('click',close);
+  el('[data-talk=help-audio]').addEventListener('click',async()=>{
+    const examples=talkHelp(context.role,lang);status.textContent=examples;await readReply(examples);if(!closed)focusFlow(input);
+  });
+  sheet.addEventListener('cancel',event=>{event.preventDefault();close();});
   sheet.addEventListener('close',close,{once:true});
   window.addEventListener('pagehide',close,{once:true});
   document.addEventListener('visibilitychange',onVisibility);
-  sheet.addEventListener('click',ev=>{
-    if (ev.target === sheet) {
-      const r = sheet.getBoundingClientRect();
-      if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom) close();
-      return;
-    }
-    const btn = ev.target.closest('[data-talk]');
-    if (!btn) return;
-    switch (btn.dataset.talk) {
-      case 'cancel': close(); break;
-      case 'help-audio': {
-        cancelCapture(); updateControls();
-        const text=talkHelp(context.role,lang);setStatus(text);
-        const playback = new AbortController();helpPlayback=playback;
-        void speak(text,lang,{signal:playback.signal}).catch(error=>{
-          if (!closed && !playback.signal.aborted) setStatus(text+' '+error.message);
-        });
-        break;
-      }
-      case 'continue': cancelCapture(); updateControls(); void submit(); break;
-      case 'use-provider':
-        cancelCapture();
-        provider=provider==='hosted'?'browser':'hosted';
-        if (provider==='browser')hostedConsent.checked=false;
-        try{sessionStorage.setItem(providerKey,hostedConsent.checked?'on':'off');}catch{}
-        mode='browser'; updateControls();void record();break;
-      case 'browser':
-        cancelCapture();mode='browser';updateControls();void record();break;
-      case 'wispr':
-        cancelCapture();showManual();setStatus('Ready to type or dictate.');break;
-      case 'mic':
-        if (phase==='starting'||phase==='finishing') {cancelCapture();setStatus('Microphone cancelled.');updateControls();}
-        else if (phase==='listening') {phase='finishing';updateControls();setStatus('Finishing transcript…');finishListening();}
-        else if (phase==='idle') { if (mode==='browser') input.value=''; mode='browser'; updateControls(); void record(); }
-        break;
-    }
-  });
-  input.addEventListener('input',()=>{
-    if (capture) {cancelCapture();setStatus('Use Continue when your command is ready.');}
-    updateControls();
-  });
-  input.addEventListener('keydown',ev=>{
-    if (ev.key==='Enter' && !ev.shiftKey && !ev.isComposing) {
-      ev.preventDefault();cancelCapture();updateControls();void submit();
-    }
-  });
-  hostedConsent.addEventListener('change',()=>{
-    cancelCapture();provider=hostedConsent.checked?'hosted':'browser';mode='browser';
-    try{sessionStorage.setItem(providerKey,hostedConsent.checked?'on':'off');}catch{}
-    updateControls();
-    setStatus(hostedConsent.checked?'Listening will start now. Tap the microphone to finish.':'Ready to listen.');
-    if(hostedConsent.checked)void record();
-  });
-  feedback.addEventListener('change',()=>{
-    setSpokenFeedback(feedback.checked,scope);
-    if (!feedback.checked) helpPlayback?.abort();
-  });
-  select.addEventListener('change',()=>{
-    cancelCapture(); lang=language(select.value);setTalkLanguage(lang,scope);updateControls();updateExamples();
-    setStatus(mode==='browser'?'Ready to listen in the selected language.':'Ready for dictation or typing.');
-  });
-  updateExamples();updateControls();
-  sheet.showModal();mic.focus({preventScroll:true});void record();
+  closeActive=close;
+  update();
+  sheet.showModal();
+  focusFlow(input);
   return close;
 }

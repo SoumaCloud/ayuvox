@@ -1,21 +1,23 @@
+import {noteDraft,noteAction,labDraft} from './voice-tasks.mjs';
+import {focusFlow,flowWords} from './input-method.mjs';
 import {localizeView} from './locale.mjs';
 import {roleIntent,conversationPanel,careConversation,playGreeting} from './conversation.mjs';
 import {spokenFeedbackEnabled,preferredTalkLanguage,setTalkLanguage,navigationReply,reportSpeech} from './spoken-replies.mjs';
 import {startGuidedIntake} from './guided-intake.mjs';
 import {intakeExample,intakeModal,parseIntake,updateIntakePreview,enrollAction,labs,labModal,labAction,redeemPanel,editProfile,editAction,correction,correctAction,readingForm} from './records.mjs';
 import {inventory,stockFilter,stockModal,newStock,stockAction} from './inventory.mjs';
-import {openTalk} from './talk.mjs';
+import {openTalk,resolveTalk} from './talk.mjs';
 import {clearDrafts, persistDraft, restoreDraft} from './drafts.mjs';
 import {appState as s,h,icon,btn,box,kv,list,tag,date,lang,heading,modal,dialog,fail,toast,getPatient,statusName,kinds,empty} from './ui.mjs';
 import {overview,agents,patientPage,patients,searchPatients,reports,showReport,commandModal,preview,sample} from './doctor.mjs';
 import {concerns,showCase,stepModal} from './concerns.mjs';
-import {chosen as patientLanguage,patientHome,consentPage,startIntro,newCheckin,renderQuestion,playQuestion,hearAnswer,finishListening,nextQuestion,visitAction,chooseLanguage} from './patient.mjs';
-import {speak,listen,stopVoice,configureVoiceOutput} from '/voice/browser.mjs';
+import {chosen as patientLanguage,patientHome,consentPage,startIntro,newCheckin,renderQuestion,playQuestion,focusAnswer,nextQuestion,visitAction,chooseLanguage} from './patient.mjs';
+import {speak,stopVoice,configureVoiceOutput} from '/voice/browser.mjs';
 const menu={doctor:[['Overview','grid'],['Patients','users'],['Monitoring agents','wave'],['Weekly briefings','headphones'],['Concerns','flag']],patient:[['My care','grid'],['My measurements','list'],['Follow-ups','flag'],['Consent','shield']],pharma:[['Programme cases','inbox'],['Inventory','list'],['Programme briefing','headphones']]};
 const labels={'Overview':'Dashboard','Monitoring agents':'Care plans','Weekly briefings':'Weekly reports','Concerns':'Follow-ups','Consent':'Sharing settings','Programme cases':'Medicine access desk','Programme briefing':'Weekly update'};
 const roles={doctor:['Doctor','My practice','DR'],patient:['Patient','Patient workspace','PT'],pharma:['Medicine Access','Medicine Access & Care','MA']};
 const stage=document.querySelector('#app');
-async function request(path,body,extra={}){const res=await fetch('/api/'+path,{method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',headers:body?{'Content-Type':'application/json',...extra}:{},body:body?JSON.stringify(body):undefined});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||'Unable to load the workspace. Please try again.');return data}
+async function request(path,body,extra={},signal){const res=await fetch('/api/'+path,{signal,method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',headers:body?{'Content-Type':'application/json',...extra}:{},body:body?JSON.stringify(body):undefined});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||'Unable to load the workspace. Please try again.');return data}
 let retry=null;
 async function act(payload){
  const signature=JSON.stringify([s.session.scope,payload]);
@@ -43,7 +45,7 @@ async function loadRole(){conversationPatientId=null;s.session=await request('se
 async function changeRole(role,patientId,persona){clearDrafts();close();s.checkin=null;await request('login',{role,...(patientId?{patientId}:persona?{demoPersona:persona}:{})});await loadRole()}
 function go(page){close();s.page=page;s.mobile=false;render();window.scrollTo(0,0)}
 function account(){modal(s.session.mode==='demo'?'Switch workspace':'Account',s.session.mode==='demo'?`<p class="context">Open the care workspace you need.</p>${btn('Sunita · हिन्दी','demoSunita','','linebtn','users')}${Object.entries(roles).map(([key,[name,label]])=>`<button class="selectrow" data-act="switch" data-ref="${key}">${icon(key==='pharma'?'inbox':key==='patient'?'users':'wave')}<span><strong>${name}</strong><small>${label}</small></span>${icon(key===s.session.role?'check':'right',16)}</button>`).join('')}`:`<p>${h(roles[s.session.role][1])}</p>${btn('Sign out','logout','','linebtn')}`)}
-function guide(){modal('Walk through Ayuvox',`<p class="context">The workspace starts with a fictional thirty-day care journey. Use fictional details for new check-ins.</p><ol class="guide"><li><strong>Clinician</strong> — Tap Talk to Ayuvox, say “Create a care plan for Ananya Sen”. Dictate or load the example, then review and approve.</li><li><strong>Patient</strong> — Open My care, choose a language and begin. For the affordability question, try “I could not afford my refill.” Review and submit.</li><li><strong>Clinician</strong> — Open Ananya’s weekly report. Tap Talk to Ayuvox to ask about follow-ups, then authorize one medication case for sharing.</li><li><strong>Medicine Access</strong> — Open the assigned case, acknowledge it, review it and record an outcome.</li><li><strong>Patient</strong> — Open Follow-ups to verify the outcome or reopen the concern.</li></ol><p class="aside-note">Tap the voice button and speak after the listening indicator appears. Check-ins run in the app. The support programme is simulated.</p>${s.session.mode==='demo'?btn('Switch workspace','account','','linebtn','chevs'):''}`)}
+function guide(){modal('Walk through Ayuvox',`<p class="context">The workspace starts with a fictional thirty-day care journey. Use fictional details for new check-ins.</p><ol class="guide"><li><strong>Clinician</strong> — Tap Talk to Ayuvox, say “Create a care plan for Ananya Sen”. Dictate or load the example, then review and approve.</li><li><strong>Patient</strong> — Open My care, choose a language and begin. For the affordability question, try “I could not afford my refill.” Review and submit.</li><li><strong>Clinician</strong> — Open Ananya’s weekly report. Tap Talk to Ayuvox to ask about follow-ups, then authorize one medication case for sharing.</li><li><strong>Medicine Access</strong> — Open the assigned case, acknowledge it, review it and record an outcome.</li><li><strong>Patient</strong> — Open Follow-ups to verify the outcome or reopen the concern.</li></ol><p class="aside-note">Open Talk to Ayuvox, dictate with Wispr Flow, and review your words before continuing. Check-ins run in the app. The support programme is simulated.</p>${s.session.mode==='demo'?btn('Switch workspace','account','','linebtn','chevs'):''}`)}
 function details(id){const p=s.data.protocols.find(x=>x.id===id);if(!p)return;modal('Monitoring protocol',kv('Patient',getPatient(p.patientId)?.name)+kv('Clinician instruction',p.instruction)+kv('Daily check-in',p.time+' IST')+kv('Language',lang(p.language))+kv('Duration',p.duration+' days')+kv('Review condition',p.escalation)+kv('Status',statusName(p.status))+p.questions.map(q=>`<p>${h(q.text)}</p>`).join('')+(['active','paused'].includes(p.status)?btn('End monitoring','end',p.id,'dangerbtn'):''))}
 function source(id){const o=s.data.observations.find(x=>x.id===id),c=o&&s.data.conversations.find(x=>x.id===o.conversationId);if(!c)throw new Error('The source is unavailable in this workspace.');modal('Source conversation',kv('Patient',getPatient(c.patientId)?.name)+kv('Recorded',date(c.at,true))+kv('Workflow version',c.protocolVersion)+kv('Evidence status',o.verification)+c.turns.map(t=>`<div class="entry"><span class="tiny">${h(t.question)}</span><blockquote class="quote">${h(t.answer)}</blockquote></div>`).join(''))}
 function casePicker(patientId,text){const filter=/afford|access|availability|cost|pay|refill/i.test(text)?'affordability':/safety|adverse/i.test(text)?'safety':null;let cases=s.data.concerns.filter(c=>c.patientId===patientId&&c.status!=='resolved'&&(!filter||c.kind===filter));modal('Patient follow-up',`<p class="context">${h(getPatient(patientId)?.name)} · Select a concern to inspect its source statement and prepare the next action.</p>${list(cases,c=>`<button class="selectrow" data-act="case" data-ref="${h(c.id)}"><span><strong>${h(c.summary)}</strong><small>${h(statusName(c.status))} · ${h(date(c.at))}</small></span>${icon('right',16)}</button>`,'No matching concerns for this patient.')}`)}
@@ -78,14 +80,31 @@ function openCheckin(language){
 }
 let conversationPatientId=null;
 const care=careConversation({state:s,act,language:dashboardLanguage,spoken:()=>spokenFeedbackEnabled(s.session.scope),talk,checkin:openCheckin});
+async function interpretTask(text,context){
+ // Common read-only routes work without spending an AI request.
+ const changes=/\b(?:make|create|draft|prepare|change|update|record|add|new)\b|बन|जोड़|बदल|तैयार|লিখ|তৈরি|বদল/i.test(text);
+ if(!changes){
+  try{
+   const quick=roleIntent(text,context)||resolveTalk(text,context);
+   if(['home','patient','patients','labs','report','read','reports','sharing','inventory','lowStock','daySchedule','cases','followups','askDoctor','checkin'].includes(quick.type))return quick;
+  }catch{}
+ }
+ const history=(context.history||[]).reduce((pairs,turn,index,all)=>{
+  if(turn.role==='user')pairs.push({text:turn.text,question:all[index+1]?.role==='assistant'?all[index+1].text:''});
+  return pairs;
+ },[]).slice(-4);
+ return request('voice/interpret',{text,language:context.language,patientId:context.patientId,history},{},context.signal);
+}
 function talk(){
   const {role,scope}=s.session;
   const current=role==='patient'?s.data.patients[0]?.id:s.page==='Patient record'?s.patientId:conversationPatientId;
-  return openTalk({role,scope,roleIntent,voiceProvider:s.session.voiceProvider,voiceHosted:s.session.voiceHosted,patients:s.data.patients,patientId:current,language:dashboardLanguage(),onNext:()=>{if(s.session.scope===scope && s.session.role===role && !document.hidden)talk();},onIntent:async ({type,patientId,text,language})=>{
+  return openTalk({role,scope,roleIntent,voiceProvider:s.session.voiceProvider,voiceHosted:s.session.voiceHosted,patients:s.data.patients,patientId:current,language:dashboardLanguage(),interpret:s.session.taskPlanner?interpretTask:undefined,onNext:()=>{if(s.session.scope===scope && s.session.role===role && !document.hidden)talk();},onIntent:async ({type,patientId,text,language})=>{
     if(s.session.scope!==scope || s.session.role!==role)return;
     if(patientId)conversationPatientId=patientId;
     if(role==='patient')chooseLanguage(language);
     render();
+    if(type==='draftNote')return noteDraft(patientId,text,language);
+    if(type==='draftLab')return labDraft(patientId,text);
     if(await care.dispatch({type,patientId,text,language}))return;
     const navigate=async()=>{
     const patient=s.data.patients.find(p=>p.id===patientId);
@@ -136,7 +155,7 @@ async function phonePreferences(){
  if(s.session.role!=='patient'||!s.session.telephoneEligible)throw new Error('Telephone check-ins are unavailable for this account.');
  const p=await request('calls/preferences');
  modal('Telephone preferences',kv('Verified test number',p.maskedNumber||'Unavailable')+kv('Preference',p.enabled?'Previously opted in':'Off')+
-     (p.enabled?btn('Turn off previous test calls','savePhone','off','linebtn'):'<p>Current check-ins use the in-app microphone.</p>'));
+     (p.enabled?btn('Turn off previous test calls','savePhone','off','linebtn'):'<p>Current check-ins use Wispr Flow in the app.</p>'));
 }
 const handlers={
  ...care.handlers, talk,phonePrefs:phonePreferences,
@@ -163,8 +182,8 @@ const handlers={
  async commitStep(status){const id=document.querySelector('#caseID').dataset.id,note=document.querySelector('#caseNote').value.trim();await act({type:'transition',concernId:id,status,note});showCase(id);toast('Case history updated.')},
  startShare(id){const c=s.data.concerns.find(x=>x.id===id);modal('Authorize case sharing',`<p>Share this selected concern and its patient statement with the medicine access team.</p>${kv('Case type',kinds[c.kind])}<blockquote class="quote">${h(c.evidence)}</blockquote><p class="aside-note">Patient sharing consent is granted. The programme can review this case and record its outcome.</p><div class="dialog-actions">${btn('Cancel','case',id,'linebtn')}${btn('Authorize and assign','assign',id,'button','check')}</div>`)},
  async assign(id){await act({type:'assign',concernId:id});showCase(id);toast('Case assigned to the support programme.')},
- async dictateInstruction(){const field=document.getElementById('instruction');if(!field)return;const text=await listen(dashboardLanguage());if(field.isConnected)field.value=text;},
- patientstart(){if(s.checkin&&!s.checkin.restored)renderQuestion();else startIntro()},discardDraft(){s.checkin=null;clearDrafts();close();render()},startsession:newCheckin,playQ:playQuestion,listen:hearAnswer,hearAnswer,finish:finishListening,cancelVoice:stopVoice,finishListening,nextQuestion:()=>nextQuestion(false),skipQuestion:()=>nextQuestion(true),
+ dictateInstruction(){stopVoice();focusFlow(document.getElementById('instruction'));toast(flowWords(dashboardLanguage()).hint);},
+ patientstart(){if(s.checkin&&!s.checkin.restored)renderQuestion();else startIntro()},discardDraft(){s.checkin=null;clearDrafts();close();render()},startsession:newCheckin,playQ:playQuestion,focusAnswer,nextQuestion:()=>nextQuestion(false),skipQuestion:()=>nextQuestion(true),
  editAnswer(index){s.checkin.position=Number(index);s.checkin.review=false;renderQuestion()},async submitVisit(){await act(visitAction());clearDrafts();s.checkin=null;close();toast('Check-in saved with source evidence.')}
 };
 document.addEventListener('click',async ev=>{const target=ev.target.closest('[data-act]');if(!target||target.disabled)return;const name=target.dataset.act,fn=handlers[name];if(!fn)return;const lock=['interpret','approve','submitVisit','assign','commitControl','commitStep','switch','logout','activation','demoPatient','savePhone','submitStockInquiry','sendDiscussion','ackSupport','answerSupport','demoSunita'].includes(name);if(lock)target.disabled=true;try{await fn(target.dataset.ref||'')}catch(e){if(e.name!=='AbortError')fail(e.message)}finally{if(lock&&target.isConnected)target.disabled=false}});
@@ -187,6 +206,9 @@ document.addEventListener('submit',async ev=>{
     const added=s.data.patients.find(p=>!ids.has(p.id)&&p.name===payload.name);
     if(!added){close();go('Patients');toast('Patient saved.');break}
     s.patientId=added.id;go('Patient record');toast('Patient saved.'+(payload.instruction?' Care plan awaits consent and clinician approval.':''));break}
+   case 'clinicianNoteForm':{
+    const patientId=form.dataset.patient;await act(noteAction(form));close();s.patientId=patientId;go('Patient record');toast('Reviewed report saved.');break;
+   }
    case 'profileform':
     await act(editAction(form.dataset.id));close();toast('Patient details updated.');break;
    case 'labform':case 'readingform':{

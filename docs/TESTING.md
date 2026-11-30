@@ -4,7 +4,7 @@ Run these commands from the application directory on Node 22.16 or newer. Use on
 
 ## Automated workflow checks
 
-`npm test` passed 94 of 94 tests on Node 24.12.0. The suite runs the same domain modules and HTTP request handler that the app serves. It also tests the browser voice adapter with simulated microphones, recognizers and provider responses.
+Run `npm test` on Node 24.12.0 to see the current test count. The suite runs the same domain modules and HTTP request handler that the app serves. It also tests the browser voice adapter with simulated microphones, recognizers and provider responses.
 
 - The doctor compiles a spoken-style instruction, reviews and approves its Bengali monitoring configuration, then approves a change to its scheduled time. Unapproved drafts remain inaccessible to the patient.
 - The patient submits a Bengali answer. Both briefings reference the original evidence, including the conversation and protocol version. The support programme receives a case only after clinician assignment with patient consent.
@@ -47,19 +47,22 @@ The live loopback HTTP suite passed on the local Node server. It tests auth boun
 
 ## Voice workspace integration
 
-The voice interaction suite passed across all three roles, including five simulated spoken navigation commands, cancellation during partial recognition, focused Wispr-style text insertion, and a reviewed Bengali answer. The suite runs the application HTML and JavaScript with the real request handlers and SQLite demo database. Its speech recognizer supplies partial and final events. A separate path disables the recognizer and inserts text into the focused command field, matching the text entry that Wispr Flow provides. No microphone, Wispr process or cloud speech service is contacted by this suite.
+The voice interaction suite exercises focused Wispr-style text insertion, explicit submission, and a reviewed Bengali answer across the three workspaces. The app uses the real request handlers and a fresh SQLite demo database. The clarification test supplies a model response and verifies the second turn’s history, cancellation and absence of browser capture or recording uploads. Physical microphones and cloud providers are outside these simulated runs.
 
-From the application directory on Node 24:
+From the application directory on Node 24, with jsdom installed, use the following commands. Set `JSDOM_MODULE` to its JavaScript entry point if installed outside this workspace.
 
 ```sh
-npm install --prefix /tmp/ayuvox-ui-check jsdom@16.7.0
-JSDOM_MODULE=/tmp/ayuvox-ui-check/node_modules/jsdom/lib/api.js node tests/voice-navigation.mjs
-JSDOM_MODULE=/tmp/ayuvox-ui-check/node_modules/jsdom/lib/api.js node tests/records-navigation.mjs
-JSDOM_MODULE=/tmp/ayuvox-ui-check/node_modules/jsdom/lib/api.js node tests/guided-intake.mjs
-JSDOM_MODULE=/tmp/ayuvox-ui-check/node_modules/jsdom/lib/api.js node tests/spoken-replies-navigation.mjs
+node tests/voice-navigation.mjs
+node tests/flow-clarification.mjs
+node tests/records-navigation.mjs
+node tests/guided-intake.mjs
+node tests/guided-locales.mjs
+node tests/continuous-conversation.mjs
+node tests/role-conversations.mjs
+node tests/spoken-replies-navigation.mjs
 ```
 
-The guided intake test passed through the central Talk control, eight sequential questions and an editable review. It verified spoken age and duration, an interrupted answer, pause and repeat, and a single write after explicit save. Both question playback and recognition used simulated devices.
+The guided intake walkthrough verifies eight questions, preserved wording, editable review, repeating a prompt, and a single write after approval. English, Hindi and Bengali check-ins focus the field for each new answer.
 
 The records integration suite passed using the same DOM, real handlers and SQLite store. It populated an editable patient intake from a synthetic utterance, saved a clinician-reviewed lab result and a patient-reported meter reading, retained both correction histories, rejected stale edits from a second tab and cross-author edits, and activated the plan only after the new patient granted monitoring consent. A stockroom exercise created an item, received and issued stock, and submitted two concurrent requests for the last pack. Exactly one succeeded, leaving a zero balance and one matching movement.
 
@@ -70,16 +73,20 @@ The two mobile metadata tests passed. The built Worker also served its app entry
 ## Device checks for a live demonstration
 
 1. Focus the clinician command field, dictate with the installed Wispr Flow shortcut and verify that the reviewed instruction matches what was spoken.
-2. Select English, Hindi or Bengali in the patient app on the demonstration device. Grant microphone access, play a question, speak one fictional answer, confirm its text, and submit.
-3. Deny microphone permission and test the editable answer fallback. Interrupt playback on the first device, then retry. Confirm local language voice availability on each device used at the event.
+2. Select English, Hindi or Bengali in the patient app on the demonstration device. Play a question, dictate a fictional answer with Flow, confirm the inserted text, and submit.
+3. Turn off Flow’s microphone access on a test device, verify that the field can still be edited, then restore permission. Interrupt playback on that device and retry. Confirm local language voice availability on each device used at the event.
 4. Open the individual weekly report, listen, and follow one evidence link. Open the portfolio briefing and verify that it uses only the clinician's assigned patients.
 
 Physical microphone accuracy, actual Wispr dictation, audible playback, regional voice availability and provider latency require device testing. The optional telephone adapter was exercised with signed provider fixtures, including scheduled dispatch reservation, confirmation, refusal and withdrawal. Physical telephone delivery and external pharmaceutical submission were not tested.
 
-## Unified voice and care layout
+## Spoken output recovery
 
-The central voice control reached the browser listening state in the local screen check. DOM walkthroughs use simulated recognition and synthesis to verify voice navigation, reviewed patient answers, intake in three languages and medication requests. These do not measure real-room recognition accuracy. A provider-outage regression confirms that matching installed speech is used after a failed OpenAI playback request and suppresses repeated attempts for ten minutes. The interface identifies device voice. OpenAI API credit was exhausted at the last real provider check.
+The output adapter has regression coverage for a matching installed speech voice after a failed hosted playback request. The interface identifies the source. Inspect the active runtime configuration and test on the target device to determine current availability.
 
 ## Gemini provider checks
 
-The saved Gemini key authenticated successfully. Live generated-audio tests exercised English, Hindi and Bengali speech and transcription using Gemini 3.8 Flash-Lite TTS and Gemini 3.5 Flash-Lite. These were short synthetic samples. A proper name varied in one English transcript, so reviewed text remains important. The tests do not establish human microphone accuracy, clinical extraction accuracy or guaranteed latency. Four additional provider regression tests cover exact transcript forwarding, original-script output, consent, malformed audio and sanitized errors.
+An earlier provider check authenticated with Gemini. Generated-audio tests at that time exercised English, Hindi and Bengali speech and transcription using Gemini 3.8 Flash-Lite TTS and Gemini 3.5 Flash-Lite. These were short synthetic samples. A proper name varied in one English transcript, so reviewed text remains important. The tests do not establish human microphone accuracy, clinical extraction accuracy or guaranteed latency. Incoming dictation in the current app uses Wispr Flow. Historical provider regression tests cover exact transcript forwarding, original-script output, consent, malformed audio and sanitized errors.
+
+## Wispr task and patient report handoff
+
+The task planner is configured explicitly for OpenAI or Gemini. Its tests mock model responses and verify role scoping, exact roster matching and clarification, and no mutation from model output. Reviewed clinician notes preserve the original dictation and separate approved wording. A patient can explicitly attach a current server-generated report to a private request for their doctor. Programme staff cannot read the report or clinician notes. The live OpenAI task request returned HTTP 402 because API credits were unavailable.

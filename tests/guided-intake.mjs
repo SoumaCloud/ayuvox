@@ -1,6 +1,6 @@
 // Real app, request handler and SQLite store. Device speech I/O is simulated.
 import assert from 'node:assert/strict';
-import {launch,teardown,win,recognition,select,text,until,click,talk,requests} from './dom-harness.mjs';
+import {launch,teardown,win,flowInsert,select,text,until,click,talk,requests} from './dom-harness.mjs';
 
 const questionsSpoken=[];
 const fakeSynth={
@@ -21,10 +21,10 @@ const questionFor=async key=>{
   assert.equal(document.querySelectorAll('dialog[open] #guidedIntake #guidedQuestion').length,1);
   assert.ok(!select('#intakeform'),'manual editor appeared before review');
 };
-const listening=()=>recognition && !recognition.stopped && recognition.onresult;
 async function answer(key,response){
-  await questionFor(key);await until('listening for '+key,listening);
-  recognition.say(response,true);
+  await questionFor(key);
+  flowInsert(select('#guidedAnswer'),response);
+  await click('[data-guided=next]');
   await until('question advanced after '+key,()=>field()!==key);
   assert.equal(mutations().length,0,'a guided answer wrote to the record');
 }
@@ -32,16 +32,12 @@ try{
   await launch();
   const initial=await view();
   await talk('Add a patient');
-  await questionFor('name');await until('listening for name',listening);
-  const first=recognition;
-  first.say('Sam',false);
-  assert.equal(field(),'name');
-  await click('#guidedIntake [data-guided="pause"]');
-  await until('pause released microphone',()=>first.stopped);
+  await questionFor('name');
+  flowInsert(select('#guidedAnswer'),'Sam');
   assert.equal(field(),'name');
   assert.equal(mutations().length,0);
-  await click('#guidedIntake [data-guided="repeat"]');
-  await until('repeat starts a new recording',()=>recognition!==first&&listening());
+  await click('[data-guided=repeat]');
+  await until('focused field after repeat',()=>document.activeElement===select('#guidedAnswer'));
   await answer('name','Synthetic Sam');
   await answer('age','forty two years old');
   await answer('condition','Synthetic follow-up after consultation.');
@@ -70,5 +66,5 @@ try{
   const draft=saved.protocols.find(p=>p.patientId===patient.id);
   assert.equal(draft.status,'draft');assert.deepEqual(draft.missing,[]);assert.equal(draft.duration,30);assert.equal(draft.time,'18:00');
   assert.equal(mutations().length,1);
-  console.log('PASS: center-microphone enrollment, eight sequential spoken questions, partial transcript, pause/repeat/retry, spoken age and duration, optional review edits and exactly one enrollment write after explicit save. Speech recognition and playback used test doubles.');
+  console.log('PASS: eight questions with simulated Flow text insertion, repeat, editable review and explicit enrollment.');
 }finally{teardown()}

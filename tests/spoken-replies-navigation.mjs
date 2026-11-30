@@ -1,7 +1,7 @@
 // The JS application, real request handler and SQLite are exercised in process.
 // SpeechRecognition events, installed voices and speechSynthesis are simulated.
 import assert from 'node:assert/strict';
-import {launch,teardown,win,recognition,select,text,until,click,role} from './dom-harness.mjs';
+import {launch,teardown,win,recognition,flowInsert,select,text,until,click,role} from './dom-harness.mjs';
 
 const audio=[];
 const voices=['en-IN','hi-IN','bn-IN'].map(lang=>({lang,localService:true,name:'QA '+lang}));
@@ -20,7 +20,6 @@ for(const t of [win,globalThis]){
 const tick=()=>new Promise(resolve=>setTimeout(resolve,10));
 const workspace=async()=>(await fetch('/api/workspace')).json();
 const visibleSheet=()=>select('#ayuvox-talk[open]');
-const active=()=>recognition&&!recognition.stopped&&recognition.onresult;
 function normalizeNumbers(input){
   return input.replace(/[০-৯]/g,v=>String(v.charCodeAt(0)-0x09e6)).replace(/[०-९]/g,v=>String(v.charCodeAt(0)-0x0966));
 }
@@ -35,16 +34,9 @@ async function command(words,{lang,feedback=true,expectSpoken=true}={}){
   }
   const choice=select('#talk-feedback');
   if(choice.checked!==feedback){choice.checked=feedback;choice.dispatchEvent(new win.Event('change',{bubbles:true}));}
-  if(!active()){
-    if(select('[data-talk="browser"]').getAttribute('aria-pressed')==='false')await click('[data-talk="browser"]');
-    else await click('[data-talk="mic"]');
-  }
-  await until('recognizer ready',active);
-  assert.equal(recognition.lang,lang+'-IN');
-  recognition.say(words,false);
-  await until('visible partial',()=>text('#talk-interim')===words);
-  assert.equal(audio.length,offset,'interim speech triggered a spoken reply');
-  recognition.say(words,true);
+  flowInsert(select('#talk-input'),words);
+  assert.equal(audio.length,offset,'unconfirmed words triggered a spoken reply');
+  await click('[data-talk=continue]');
   await until('final routed',()=>!visibleSheet());
   if(expectSpoken)await until('gesture produced speech',()=>audio.length>offset);
   await tick();

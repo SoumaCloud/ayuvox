@@ -1,3 +1,4 @@
+import {assistantProvider,interpretCareTask,taskPlannerConfigured} from './task-planner.mjs';
 import {voiceProvider} from './gemini.mjs';
 import {speechConfigured,renderSpeech} from './speech.mjs';
 import {hostedDictationConfigured,transcribeRecording} from './transcription.mjs';
@@ -47,6 +48,7 @@ export async function api(req,env) {
     const row=digest?await demo.session(digest):null;
     const voiceRealtime=live && Boolean(env.OPENAI_API_KEY);
     const voiceOutput=speechConfigured(env,live);
+    const planner=taskPlannerConfigured(env,live);
     if(path==='/api/calls/dispatch'||path==='/api/calls/hook')return await telephoneGateway(req,env,store);
     const transcribing=path==='/api/voice/transcribe';
     const hosted=hostedDictationConfigured(env,live);
@@ -83,7 +85,7 @@ export async function api(req,env) {
         if(digest)await demo.logout(digest);
         seconds=7*86400;identity=demoIdentity({role:selected,workspace});
       }
-      return json({mode,role:identity.role,needsEnrollment:!!identity.needsEnrollment,voiceOutput,voiceProvider:voiceProvider(env),voiceHosted:hosted&&ROLES.includes(identity.role),voiceRealtime},200,{'Set-Cookie':issue(req,name,value,seconds)});
+      return json({mode,role:identity.role,needsEnrollment:!!identity.needsEnrollment,assistantProvider:assistantProvider(env),taskPlanner:planner&&ROLES.includes(identity.role),voiceOutput,voiceProvider:voiceProvider(env),voiceHosted:hosted&&ROLES.includes(identity.role),voiceRealtime},200,{'Set-Cookie':issue(req,name,value,seconds)});
     }
     if(path==='/api/logout' && post){
       if(live && token){try{await store.logout(token);}catch(e){if(e.status!==401)throw e;}}
@@ -94,7 +96,7 @@ export async function api(req,env) {
     if(live && token) {
       try{session=await store.identify(token);}catch(e){if(e.status!==401 || path!=='/api/session')throw e;}
     }else if(row)session=demoIdentity(row);
-    if(path==='/api/session' && !post)return json({mode,role:session?.role||null,voiceProvider:voiceProvider(env),voiceOutput:voiceOutput&&ROLES.includes(session?.role),voiceHosted:hosted&&ROLES.includes(session?.role),telephoneEligible:Boolean(live&&session&&telephoneEnabled(env,session)),needsEnrollment:!!session?.needsEnrollment,scope:session?await hash(session.tenantId+':'+session.userId):null,voiceRealtime});
+    if(path==='/api/session' && !post)return json({mode,role:session?.role||null,assistantProvider:assistantProvider(env),taskPlanner:planner&&ROLES.includes(session?.role),voiceProvider:voiceProvider(env),voiceOutput:voiceOutput&&ROLES.includes(session?.role),voiceHosted:hosted&&ROLES.includes(session?.role),telephoneEligible:Boolean(live&&session&&telephoneEnabled(env,session)),needsEnrollment:!!session?.needsEnrollment,scope:session?await hash(session.tenantId+':'+session.userId):null,voiceRealtime});
     if(!session) throw problem(401,'Please enter your workspace.');
     if(path==='/api/redeem'&&post&&live){
       if(!session.needsEnrollment||typeof body.code!=='string'||!(/^[A-Fa-f0-9]{32}$/).test(body.code))throw problem(400,'Enter your unused activation code.');
@@ -117,6 +119,13 @@ export async function api(req,env) {
     }
     if(!snapshot)throw problem(404,'Workspace unavailable.');
     if(path==='/api/workspace' && !post)return json(project(snapshot.state,session));
+    if(path==='/api/voice/interpret'&&post){
+      if(!planner)throw problem(503,'Task interpretation is not configured.');
+      if(!ROLES.includes(session.role)||snapshot.state.synthetic!==true)throw problem(403,'Synthetic role workspace required.');
+      if(!await demo.voiceQuota('interpret:'+session.tenantId+':'+session.userId,20))throw problem(429,'Too many care commands. Try again shortly.');
+      if(!live&&!await demo.voiceQuota('demo-interpret-global',120,3600000))throw problem(429,'The demo has reached its hourly interpretation limit.');
+      return json(await interpretCareTask(body,project(snapshot.state,session),env,req.signal));
+    }
     if(path==='/api/voice/speak'&&post){
       if(!voiceOutput)throw problem(503,'Spoken replies require server configuration.');
       if(!ROLES.includes(session.role)||snapshot.state.synthetic!==true)throw problem(403,'Synthetic workspace required.');

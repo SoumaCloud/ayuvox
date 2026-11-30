@@ -1,3 +1,4 @@
+import {saveClinicianNote,visibleNotes} from './notes.mjs';
 import {scopedRequests,addRequest,replyToRequest,withdrawRequests} from './support-requests.mjs';
 import {enrollPatient,editPatient,reviewedLab,recordReading,correctMeasurement,canCorrect,captureGlucose,updateStock} from './clinical-records.mjs';
 import {compile,compileSchedule} from './protocol.mjs';
@@ -85,13 +86,14 @@ export function project(state,session,asOf=Date.now()){
   const conversations=select(state.conversations),observations=select(state.observations);
   const protocols=select(state.protocols).filter(p=>session.role!=='patient'||p.status!=='draft').map(p=>scheduled(p,asOf,conversations));
   const measurements=(state.measurements||[]).filter(m=>patientAccess(state,session,m.patientId)).sort((a,b)=>b.measuredAt.localeCompare(a.measuredAt)||b.recordedAt.localeCompare(a.recordedAt)).map(m=>({...m,canCorrect:canCorrect(m,session),revision:m.revision||1,revisions:m.revisions||[]}));
+  const clinicianNotes=visibleNotes(select(state.clinicianNotes||[]),session.role);
   const supportRequests=latest(scopedRequests(state,session,patientAccess,shared));
   const inventory=pharma?(state.inventory||[]):[];
   const reports=patients.map(p=>weekly(p,conversations,observations,concerns,measurements,+new Date(asOf)));
   const open=concerns.filter(c=>c.status!=='resolved');
   const briefing=pharma?{text:open.length+' shared support cases await follow-up.',evidenceIds:[]}:
     {text:'Across '+patients.length+' assigned patients, '+reports.reduce((n,r)=>n+r.completed,0)+' check-ins were recorded in the past seven days. '+open.length+' concerns remain open, including '+open.filter(c=>c.kind==='affordability').length+' medication access concerns.',evidenceIds:[...new Set(reports.flatMap(r=>r.evidenceIds))]};
-  return structuredClone({role:session.role,patients,protocols,conversations,observations,concerns,measurements,inventory,supportRequests,reports,briefing,synthetic:true});
+  return structuredClone({role:session.role,patients,protocols,conversations,observations,concerns,measurements,inventory,supportRequests,clinicianNotes,reports,briefing,synthetic:true});
 }
 function compileDraft(state,s,a,at) {
   requireRole(s,'doctor');const patient=getPatient(state,s,a.patientId);
@@ -204,6 +206,11 @@ export function execute(current,session,action){
   check(session,current);object(action);
   const state=structuredClone(current),at=now();
   switch(action.type){
+    case 'saveClinicianNote':{
+      requireRole(session,'doctor');
+      const patient=getPatient(state,session,action.patientId);
+      saveClinicianNote(state,session,patient,action,at);break;
+    }
     case 'enroll':{
       requireRole(session,'doctor');
       const patientId=enrollPatient(state,session,action,at);
@@ -226,8 +233,16 @@ export function execute(current,session,action){
     case 'lab':
       requireRole(session,'doctor');getPatient(state,session,action.patientId);
       reviewedLab(state,session,action,at);break;
-    case 'stockEnquiry':case 'discussionRequest':
-      addRequest(state,session,action,at,getPatient,shared);break;
+    case 'stockEnquiry':case 'discussionRequest':{
+      const request={...action,report:undefined};
+      if(action.includeReport===true){
+        requireRole(session,'patient');
+        if(action.type!=='discussionRequest')fail('Reports can be attached only to a message for your clinician.',400);
+        const patient=getPatient(state,session,action.patientId);
+        request.report={...weekly(patient,state.conversations,state.observations,state.concerns,state.measurements||[],Date.parse(at)),generatedAt:at};
+      }
+      addRequest(state,session,request,at,getPatient,shared);break;
+    }
     case 'supportReply':
       replyToRequest(state,session,action,at,getPatient,shared);break;
     case 'stockItem':case 'stockMove':case 'stockReorder':

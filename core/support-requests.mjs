@@ -40,6 +40,7 @@ export function addRequest(state,actor,action,at,getPatient,shared) {
     r.topic='Check availability of '+r.medication;
   } else {
     r.topic=field(action.topic,280,'discussion topic');
+    if(direction==='patient_to_doctor'&&action.report)r.report=structuredClone(action.report);
     if(direction!=='patient_to_doctor'){
       r.caseId=action.caseId;
       if(!allowedCase(state,r,shared)||!state.concerns.some(c=>c.id===r.caseId && c.status!=='resolved'))deny('A currently assigned, consented programme case is required.');
@@ -48,7 +49,7 @@ export function addRequest(state,actor,action,at,getPatient,shared) {
   const queue=state.supportRequests??=[];
   const existing=queue.find(o=>o.patientId===patient.id&&o.kind===kind&&o.direction===direction&&o.caseId===r.caseId&&o.topic===r.topic&&['requested','acknowledged'].includes(o.status));
   const stock=isStock?state.inventory?.find(i=>i.name.toLowerCase()===r.medication.toLowerCase()):null;
-  if(existing&&!stock)return;
+  if(existing&&!stock){if(r.report){existing.report=r.report;existing.history.push({at,role:actor.role,status:existing.status,note:'Patient shared the current report with the clinician.'});}return;}
   const record=existing||r;
   if(!existing){
     queue.unshift(r);

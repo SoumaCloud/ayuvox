@@ -1,4 +1,4 @@
-// Independent DOM integration. Speech recognition is an event-producing test double.
+// Independent DOM integration. Dictation inserts text into a focused editable control.
 // Run on Node 24 with jsdom installed, or point JSDOM_MODULE at jsdom's entry point.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -44,6 +44,13 @@ globalThis.fetch=async(path,options={})=>{
   return response;
 };
 
+let recordingRequests=0;
+for(const device of new Set([globalThis.navigator,win.navigator])){
+  Object.defineProperty(device,'mediaDevices',{configurable:true,value:{getUserMedia(){
+    recordingRequests++;
+    return Promise.reject(new Error('The Flow input must never request browser microphone access.'));
+  }}});
+}
 let recognition;
 class TestRecognition {
   start(){recognition=this;queueMicrotask(()=>this.onstart?.());}
@@ -85,50 +92,31 @@ async function role(next){
 }
 const sheet='#ayuvox-talk[open]';
 let spoken=0;
-async function cancelPartialCommand(){
-  enableRecognition(true);
-  const before=recognition;
-  await click('button.talk-dock, .talk-dock button, .talk-dock[data-act]');
-  await until('listening before cancel',()=>recognition!==before&&recognition?.onresult);
-  recognition.say('Open patients',false);
-  await until('partial command visible',()=>text('#talk-interim').includes('Open patients'));
-  const late=recognition.onresult;
-  await click(sheet+' [data-talk="cancel"]');
-  await until('recording stopped after cancel',()=>!select(sheet)&&recognition.stopped);
-  late({results:[{0:{transcript:'Open patients'},length:1,isFinal:true}]});
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.match(text('h1'),/Hello, (Dr Sanmay|Doctor)/);
+function flowInsert(field,words){
+  assert.ok(field,'missing dictation field');
+  assert.equal(document.activeElement,field,'dictation needs a focused text field');
+  field.setRangeText(words,0,field.value.length,'end');
+  field.dispatchEvent(new win.InputEvent('input',{inputType:'insertText',data:words,bubbles:true}));
 }
-
-async function talk(command,{osInsertion=false}={}){
-  enableRecognition(!osInsertion);
-  const before=recognition;
-  const dockButton=select('button.talk-dock, .talk-dock button, .talk-dock[data-act]');
-  assert.ok(dockButton,'expected a central Talk control');
-  dockButton.click();
-  await until('voice sheet',()=>select(sheet));
-  const input=await until('command field',()=>select('#talk-input'));
-  if(osInsertion){
-    await click(sheet+' [data-talk="wispr"]');
-    await until('focused device dictation field',()=>document.activeElement===input);
-    input.setRangeText(command,0,input.value.length,'end');
-    input.dispatchEvent(new win.InputEvent('input',{data:command,inputType:'insertText',bubbles:true}));
-    assert.equal(recognition,before,'unsupported browser attempted browser recognition');
-  }else{
-    if(select(sheet+' [data-talk="browser"]').getAttribute('aria-pressed')==='false')await click(sheet+' [data-talk="browser"]');
-    await until('browser recognition started',()=>recognition!==before&&recognition?.onresult);
-    const partial=command.split(' ').slice(0,2).join(' ');
-    recognition.say(partial,false);
-    await until('interim transcript',()=>text('#talk-interim').includes(partial));
-    assert.equal(input.value,'','an interim transcript was treated as final');
-    const commandMic=recognition;
-    commandMic.say(command,true);
-    await until('spoken navigation dispatched',()=>!select(sheet));
-    assert.ok(commandMic.stopped,'microphone did not stop after a final result');
-    spoken++;
-  }
-  if(osInsertion)await click(sheet+' [data-talk="continue"]');
+async function cancelPartialCommand(){
+  await click('[data-act=talk]');
+  flowInsert(select('#talk-input'),'Open patients');
+  await click(sheet+' [data-talk=cancel]');
+  assert.equal(select(sheet),null);
+  assert.match(text('h1'),/Hello, (Dr Sanmay|Doctor)/);
+  assert.equal(recognition,undefined,'browser recognition started');
+}
+async function talk(command){
+  await click('[data-act=talk]');
+  const input=await until('focused command field',()=>select('#talk-input'));
+  const more=select('#talk-continuous');
+  if(more.checked){more.checked=false;more.dispatchEvent(new win.Event('change',{bubbles:true}));}
+  flowInsert(input,command);
+  assert.ok(select(sheet),'review is required before continuing');
+  await click(sheet+' [data-talk=continue]');
   await until('command routed',()=>!select(sheet));
+  assert.equal(recognition,undefined,'browser recognition started');
+  spoken++;
 }
 
 export async function launch(){
@@ -138,5 +126,11 @@ export async function launch(){
   const session=await (await fetch('/api/session')).json();
   win.localStorage.setItem('ayuvox-talk:'+session.scope+':continuous','off');
 }
-export function teardown(){db.close();win.close();}
-export {win,recognition,select,text,until,click,role,sheet,spoken,talk,requests,cancelPartialCommand};
+export function teardown(){
+  try{
+    assert.equal(recordingRequests,0,'browser microphone permission requested');
+    assert.equal(recognition,undefined,'browser recognition started');
+    assert.ok(!requests.some(r=>r.path==='/api/voice/transcribe'||r.path==='/api/voice/session'),'speech-input provider requested');
+  }finally{db.close();win.close();}
+}
+export {win,recognition,select,text,until,click,role,sheet,spoken,talk,requests,cancelPartialCommand,flowInsert};

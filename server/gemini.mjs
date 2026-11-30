@@ -52,3 +52,5 @@ export async function geminiTranscription(audio,language,env,signal){
  if(!text)throw problem(422,'No speech was recognized. Please try again.');
  return {text,language};
 }
+
+export {generate as generateGemini};
