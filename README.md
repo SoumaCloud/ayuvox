@@ -100,6 +100,8 @@ npm start              # http://127.0.0.1:4173, fictional demo clinic
 npm test               # 118 automated checks
 ```
 
+Or with Docker: `docker compose up --build`, then open http://localhost:4173 (demo clinics persist in a named volume).
+
 Add `GEMINI_API_KEY` and `AYUVOX_VOICE_PROVIDER=gemini` to `.env` for real microphone transcription and spoken replies (see `.env.example`). Without a key, the conversation still works by typing.
 
 ## Roadmap

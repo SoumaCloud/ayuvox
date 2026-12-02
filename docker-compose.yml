@@ -1,0 +1,22 @@
+# Local Ayuvox demo: docker compose up --build, then open http://localhost:4173
+services:
+  ayuvox:
+    build: .
+    ports:
+      - "127.0.0.1:4173:4173"   # reachable only from this computer
+    environment:
+      HOST: 0.0.0.0
+    env_file:
+      - path: .env               # optional: GEMINI_API_KEY etc. for real voice
+        required: false
+    volumes:
+      - ayuvox-data:/app/.runtime   # demo clinics survive restarts
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4173/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  ayuvox-data:
