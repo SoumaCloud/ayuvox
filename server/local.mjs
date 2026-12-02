@@ -17,7 +17,8 @@ const env={...process.env,DB:{prepare(sql){const s=db.prepare(sql);return {bind(
 // For a TLS-terminating proxy, pin the public origin. Never infer HTTPS from a client header.
 const external=process.env.AYUVOX_PUBLIC_ORIGIN ? new URL(process.env.AYUVOX_PUBLIC_ORIGIN) : null;
 if(external&&(external.protocol!=='https:'||external.href!==external.origin+'/')) throw Error('Use a single HTTPS public origin.');
-const bind=external?'0.0.0.0':'127.0.0.1';
+// HOST=0.0.0.0 lets a container accept its mapped port; the Host-header check above still limits who is served.
+const bind=process.env.HOST||(external?'0.0.0.0':'127.0.0.1');
 const port=Number(process.env.PORT||4173);
 http.createServer(async (request,response)=>{
   try {
